@@ -44,6 +44,10 @@ In the Desktop app, `/plugin` is not available: use **+** next to the prompt box
 
 If you already installed one of these mods from a local folder, uninstall that copy first. Two copies of one mod both run.
 
+## Versions and releases
+
+Each mod is versioned on its own, and the table above shows the current versions. From `1.0.0` on, every release has a `<name>-v<version>` tag and [release notes](https://github.com/amirbena/claude-code-mods/releases). The install commands take the latest version on `main`, and `claude plugin update` brings you a change when the mod's version has changed. How releases are made is described in [CONTRIBUTING.md](CONTRIBUTING.md#releases).
+
 ## Update, disable, uninstall
 
 Replace `model-router` with any mod name.
