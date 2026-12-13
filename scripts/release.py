@@ -4,6 +4,8 @@
     release.py check --branch <name> [--base <ref>]   read-only validation
     release.py release [--dry-run]                    run on main by CD only
 
+Each plugin is released as <plugin>--v<version>. A run that releases every registered
+plugin also releases the marketplace as v<version>. Every release carries plugin ZIPs.
 The policy this implements is in AGENTS.md, "Versioning and releases".
 """
 import argparse
@@ -12,6 +14,8 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
+import zipfile
 from pathlib import Path
 
 BUMPS = {
@@ -28,6 +32,12 @@ BRANCH_RE = re.compile(r"(%s)/[a-z0-9]+(-[a-z0-9]+)*" % "|".join(BUMPS))
 SEMVER_RE = re.compile(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)")
 FIRST_VERSION = "1.0.0"
 MARKETPLACE = ".claude-plugin/marketplace.json"
+# Never put in a ZIP, wherever they sit inside a plugin.
+UNPACKAGED_DIRS = {"tests", "test", "__tests__", "__pycache__", "node_modules", "coverage"}
+UNPACKAGED_FILES = re.compile(
+    r"\.DS_Store|\.env(\..*)?|\.npmrc|\.netrc|credentials\.json|id_(rsa|ecdsa|ed25519)(\.pub)?"
+    r"|tsconfig(\..*)?\.json|.*\.(pem|key|p12|pfx|log|pyc)|.*\.(test|spec)\.[cm]?[jt]sx?"
+)
 
 
 class ReleaseError(Exception):
@@ -78,7 +88,7 @@ def manifest_path(name):
 
 def readme_row(name):
     link = re.escape("[%s](plugins/%s)" % (name, name))
-    return re.compile(r"(^\|\s*%s )([^\s|]+)" % link, re.MULTILINE)
+    return re.compile(r"(^\|\s*%s v)([^\s|]+)" % link, re.MULTILINE)
 
 
 def read_json(path):
@@ -175,11 +185,11 @@ def readme_errors():
         row = readme_row(name).search(readme)
         if not row:
             errors.append(
-                "README.md: add a table row starting `| [%s](plugins/%s) %s |`" % (name, name, version)
+                "README.md: add a table row starting `| [%s](plugins/%s) v%s |`" % (name, name, version)
             )
         elif row.group(2) != version:
             errors.append(
-                "README.md: %s is shown as %s but plugin.json says %s. Versions are changed by the "
+                "README.md: %s is shown as v%s but plugin.json says %s. Versions are changed by the "
                 "release workflow only." % (name, row.group(2), version)
             )
     return errors
@@ -231,17 +241,27 @@ def check(branch, base):
 # Releases
 
 
-def version_tags(name):
-    """This plugin's release tags, oldest version first.
-
-    Named <plugin>--v<version>, as Claude Code resolves plugin versions from tags.
-    """
+def tags_with(prefix):
+    """The (version, tag) pairs of the tags named <prefix><version>, oldest version first."""
     found = []
-    for tag in git("tag", "--list", "%s--v*" % name).splitlines():
-        version = tag[len(name) + 3 :]
+    for tag in git("tag", "--list", prefix + "*").splitlines():
+        version = tag[len(prefix) :]
         if SEMVER_RE.fullmatch(version):
             found.append((tuple(map(int, version.split("."))), version, tag))
     return [(version, tag) for _, version, tag in sorted(found)]
+
+
+def version_tags(name):
+    """This plugin's release tags.
+
+    Named <plugin>--v<version>, as Claude Code resolves plugin versions from tags.
+    """
+    return tags_with("%s--v" % name)
+
+
+def marketplace_tags():
+    """The global release tags, named v<version>."""
+    return tags_with("v")
 
 
 def find_pr(sha):
@@ -259,11 +279,12 @@ def find_pr(sha):
 
 
 def plan_release(name, errors):
-    """The next release of one plugin as (version, notes), or None."""
+    """The next release of one plugin as (version, notes, level), or None."""
     manifest = read_json(manifest_path(name))
     tags = version_tags(name)
     if not tags:
-        return FIRST_VERSION, "First release of %s.\n\n%s\n" % (name, manifest["description"])
+        notes = "First release of %s.\n\n%s\n" % (name, manifest["description"])
+        return FIRST_VERSION, notes, None
     last, tag = tags[-1]
     if manifest["version"] != last:
         errors.append(
@@ -294,7 +315,38 @@ def plan_release(name, errors):
             lines.append("- %s (#%d)" % (pull["title"], pull["number"]))
     if not levels:
         return None
-    return bump(last, max(levels, key=ORDER.index)), "\n".join(lines) + "\n"
+    level = max(levels, key=ORDER.index)
+    return bump(last, level), "\n".join(lines) + "\n", level
+
+
+def plan_marketplace(plan):
+    """The next global version, or None.
+
+    The first run that has no global tag sets the marketplace to 1.0.0. After that, only
+    a run that releases every registered plugin makes a global release, with the highest
+    of their bumps (minor if all of them are new).
+    """
+    names = plugin_names()
+    if not names:
+        return None
+    tags = marketplace_tags()
+    if not tags:
+        return FIRST_VERSION
+    if any(name not in plan for name in names):
+        return None
+    last, tag = tags[-1]
+    git("merge-base", "--is-ancestor", tag, "HEAD")
+    levels = [level for _, _, level in plan.values() if level]
+    return bump(last, max(levels, key=ORDER.index) if levels else "minor")
+
+
+def marketplace_notes(version, plan):
+    lines = ["Marketplace v%s." % version, ""]
+    for name in plugin_names():
+        lines.append("- %s v%s" % (name, read_json(manifest_path(name))["version"]))
+    for name, (released, notes, _) in plan.items():
+        lines += ["", "## %s v%s" % (name, released), "", notes.strip()]
+    return "\n".join(lines) + "\n"
 
 
 def set_version(path, pattern, version):
@@ -306,30 +358,90 @@ def set_version(path, pattern, version):
 
 
 def write_versions(plan):
-    for name, (version, _) in plan.items():
+    for name, (version, _, _) in plan.items():
         set_version(manifest_path(name), re.compile(r'("version"\s*:\s*")([^"]*)(")'), version)
         row = readme_row(name).pattern + r"()"
         set_version("README.md", re.compile(row, re.MULTILINE), version)
 
 
-def released_tags():
-    out = run("gh", "release", "list", "--limit", "1000", "--json", "tagName")
-    return {release["tagName"] for release in json.loads(out)}
+def file_at(ref, path):
+    return git("show", "%s:%s" % (ref, path))
+
+
+def packaged(path):
+    """Whether a file, given relative to its plugin folder, belongs in the plugin's ZIP."""
+    parts = path.split("/")
+    return not (
+        UNPACKAGED_DIRS.intersection(parts[:-1])
+        or parts[:2] == [".claude-plugin", "types"]  # generated when a mod loads
+        or UNPACKAGED_FILES.fullmatch(parts[-1])
+    )
+
+
+def asset_name(ref, name):
+    version = json.loads(file_at(ref, manifest_path(name)))["version"]
+    return "%s--v%s.zip" % (name, version)
+
+
+def build_zip(ref, name, folder):
+    """The ZIP of one plugin as committed at `ref`, with the plugin folder as its root."""
+    target = Path(folder, asset_name(ref, name))
+    listed = git("ls-tree", "-r", "-z", "--name-only", "%s:plugins/%s" % (ref, name))
+    files = [path for path in listed.split("\0") if path and packaged(path)]
+    git("archive", "--format=zip", "--output=%s" % target, "%s:plugins/%s" % (ref, name), *files)
+    if "LICENSE" not in files and git("ls-tree", "--name-only", ref, "--", "LICENSE").strip():
+        with zipfile.ZipFile(target, "a", zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr("LICENSE", file_at(ref, "LICENSE"))
+    return target
+
+
+def released_assets():
+    """Every GitHub Release as {tag: {asset name: upload state}}."""
+    out = run(
+        "gh", "api", "--paginate", "repos/%s/releases" % os.environ["GITHUB_REPOSITORY"],
+        "--jq", ".[] | {tag_name, assets: [.assets[] | {name, state}]}",
+    )
+    releases = (json.loads(line) for line in out.splitlines())
+    return {
+        release["tag_name"]: {asset["name"]: asset["state"] for asset in release["assets"]}
+        for release in releases
+    }
 
 
 def create_release(tag, title, notes):
     run("gh", "release", "create", tag, "--verify-tag", "--title", title, "--notes-file", "-", stdin=notes)
 
 
-def publish():
-    """Create the GitHub Release of every version tag that has none yet."""
-    done = released_tags()
+def upload_asset(tag, path, replace):
+    # `replace` is only for the remains of an upload that never completed.
+    run("gh", "release", "upload", tag, str(path), *(["--clobber"] if replace else []))
+
+
+def wanted_releases():
+    """(tag, title, plugins to attach) for every release tag, global releases last."""
     for name in plugin_names():
         for version, tag in version_tags(name):
-            if tag not in done:
-                notes = git("tag", "--list", "--format=%(contents)", tag)
-                create_release(tag, "%s %s" % (name, version), notes)
-                print("Published %s" % tag)
+            yield tag, "%s v%s" % (name, version), [name]
+    for _, tag in marketplace_tags():
+        # The plugins that were registered when it was released, not those of today.
+        entries = json.loads(file_at(tag, MARKETPLACE))["plugins"]
+        yield tag, tag, [entry["name"] for entry in entries]
+
+
+def publish():
+    """Create the missing GitHub Releases and upload the missing ZIPs."""
+    done = released_assets()
+    for tag, title, names in wanted_releases():
+        if tag not in done:
+            create_release(tag, title, git("tag", "--list", "--format=%(contents)", tag))
+            print("Published %s" % tag)
+        have = done.get(tag, {})
+        with tempfile.TemporaryDirectory() as folder:
+            for name in names:
+                asset = asset_name(tag, name)
+                if have.get(asset) != "uploaded":
+                    upload_asset(tag, build_zip(tag, name, folder), asset in have)
+                    print("Uploaded %s to %s" % (asset, tag))
 
 
 def release(dry_run=False):
@@ -342,24 +454,30 @@ def release(dry_run=False):
             plan[name] = planned
     if errors:
         raise ReleaseError("Nothing was released:\n" + "\n".join(errors))
-    if not plan:
+    marketplace = plan_marketplace(plan)
+    if not plan and not marketplace:
         print("Nothing to release.")
         return
-    for name, (version, notes) in plan.items():
-        print("%s %s\n%s" % (name, version, notes))
+    for name, (version, notes, _) in plan.items():
+        print("%s v%s\n%s" % (name, version, notes))
+    if marketplace:
+        print("Marketplace v%s" % marketplace)
     if dry_run:
         return
     write_versions(plan)
     git("add", "README.md", *[manifest_path(name) for name in plan])
-    summary = ", ".join("%s %s" % (name, version) for name, (version, _) in plan.items())
+    released = ["%s %s" % (name, version) for name, (version, _, _) in plan.items()]
+    if marketplace:
+        released.append("v%s" % marketplace)
     if git("status", "--porcelain", "--untracked-files=no").strip():
-        git("commit", "-m", "chore(release): %s [skip ci]" % summary)
-    tags = []
-    for name, (version, notes) in plan.items():
-        tags.append("%s--v%s" % (name, version))
-        git("tag", "--annotate", "--cleanup=verbatim", "--file=-", tags[-1], stdin=notes)
+        git("commit", "-m", "chore(release): %s [skip ci]" % ", ".join(released))
+    annotations = {"%s--v%s" % (name, version): notes for name, (version, notes, _) in plan.items()}
+    if marketplace:
+        annotations["v%s" % marketplace] = marketplace_notes(marketplace, plan)
+    for tag, notes in annotations.items():
+        git("tag", "--annotate", "--cleanup=verbatim", "--file=-", tag, stdin=notes)
     # All or nothing: a rejected push leaves no commit and no tag behind.
-    git("push", "--atomic", "origin", "HEAD:refs/heads/main", *["refs/tags/" + tag for tag in tags])
+    git("push", "--atomic", "origin", "HEAD:refs/heads/main", *["refs/tags/" + tag for tag in annotations])
     publish()
 
 
