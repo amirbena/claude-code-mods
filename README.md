@@ -79,6 +79,7 @@ Restart the session (or run `/reload-plugins`) after an update.
 ## Compatibility and verification status
 
 - Automated tests (`claude plugin test`) cover all three mods.
+- The install, update and uninstall commands above match the CLI's help, but installing from this GitHub repository has **not been run end to end yet**.
 - The model-router's baseline dialog and escalation approval are **not yet verified by hand** in Desktop or in a terminal.
 - session-cleaner and worktree-cleaner use the Desktop app's session tools, so they do not work in the CLI, in cloud sessions or in non-interactive (`-p`) runs.
 
