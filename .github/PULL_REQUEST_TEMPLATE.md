@@ -1,3 +1,5 @@
+<!-- The branch type sets the version bump (CONTRIBUTING.md). Do not edit version numbers. -->
+
 ## What changed and why?
 
 <!-- A few sentences in your own words. -->

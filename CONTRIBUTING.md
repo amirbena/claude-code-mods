@@ -9,7 +9,7 @@ Thanks for helping out. Bug reports, ideas, documentation fixes and new mods are
 ## Sending a change
 
 1. Fork the repository (or branch, if you have write access) from the latest `main`.
-2. Name the branch `feature/…`, `fix/…`, `docs/…`, `refactor/…`, `test/…` or `chore/…`, in lowercase kebab-case.
+2. Name the branch after what the change is (see [Versioning](#versioning)), in lowercase kebab-case, for example `fix/empty-preview`.
 3. Make your change in focused commits.
 4. Run the checks below.
 5. Open a pull request against `main` and say what changed, why, and how you tested it. If you could not try something, just say so.
@@ -41,14 +41,64 @@ If you have the same mod installed, disable it first so it does not run twice. L
 
 ## Creating and registering a mod
 
-1. Create `plugins/<name>/` with the files above. Use a lowercase, hyphenated name and start at version `0.1.0`.
+1. Create `plugins/<name>/` with the files above. Use a lowercase, hyphenated name and start at version `1.0.0`.
 2. Add `{ "name": "<name>", "source": "./plugins/<name>" }` to `.claude-plugin/marketplace.json`.
 3. Add tests and a README with the install line, safety notes and limitations.
 4. Add a row to the table in the root README.
 
 ## Versioning
 
-Each mod is versioned on its own with semantic versioning in its `plugin.json`: patch for fixes, minor for features, major for breaking changes (before 1.0, a breaking change may be a minor). Users receive a change through `claude plugin update` only when the version changes. Do not repeat versions in the marketplace file.
+Your branch name decides the next version, so choose it by what the change is:
+
+| Branch | Use it for | Version |
+| --- | --- | --- |
+| `feature/` | something new | minor |
+| `fix/` | a bug fix | patch |
+| `breaking/` | a change that breaks what people rely on | major |
+| `refactor/`, `chore/` | restructuring, maintenance | patch if a mod's shipped files change |
+| `docs/`, `test/` | documentation or tests only | none |
+
+Do not edit version numbers: each mod has its own, and they are set automatically after your pull request is merged. Changes to docs, tests or repository tooling alone release nothing. The full rules are in [AGENTS.md](AGENTS.md#versioning-and-releases).
+
+## Releases
+
+This section is for maintainers. After a pull request is squash-merged, [release.yml](.github/workflows/release.yml) looks at what each mod has changed since its last `<name>-v<version>` tag, reads the source branch of the pull requests involved, and then:
+
+1. sets the new version in `plugin.json` and the README table,
+2. pushes one `chore(release): …` commit with a tag per released mod,
+3. publishes a GitHub Release for each tag.
+
+A mod with no tag yet is released as `1.0.0`. Merges that arrive while a release is running are released together, with the highest bump among them.
+
+### One-time setup
+
+The `main` ruleset requires pull requests, so the workflow needs permission to push its release commit. The built-in `GITHUB_TOKEN` cannot be granted that; a deploy key for this repository can.
+
+1. Create a key pair without a passphrase: `ssh-keygen -t ed25519 -N "" -f release-key`.
+2. **Settings → Deploy keys**: add `release-key.pub` with **Allow write access**.
+3. **Settings → Secrets and variables → Actions**: add the contents of `release-key` as the secret `RELEASE_DEPLOY_KEY`.
+4. **Settings → Rules → main → Bypass list**: add **Deploy keys**.
+5. Delete both key files.
+
+The bypass applies to every deploy key with write access, so do not add others. Apart from the key, the workflow token needs only `contents: write` and `pull-requests: read`, which the workflow declares.
+
+### When a release fails
+
+A release is all or nothing, so a failed run leaves no partial version. Fix the cause and re-run the workflow; it never bumps the same change twice and it publishes any GitHub Release that is still missing.
+
+The workflow never guesses. If a shipped change has no merged pull request, or comes from a branch without a known type, every release stops. To unblock it, a maintainer chooses the version by hand: set it in `plugin.json` and the README, merge that, and tag the merged commit `<name>-v<version>`. This is the only exception to the rule against manual versions; CI will flag the pull request, so it needs a maintainer's bypass.
+
+### Checking locally
+
+```bash
+python3 -m unittest discover -s scripts
+```
+
+```bash
+python3 scripts/release.py check --branch "$(git branch --show-current)"
+```
+
+`check` compares your commits with `origin/main`. CI runs the same two commands on every pull request and needs no Claude installation or credentials.
 
 ## Checks
 

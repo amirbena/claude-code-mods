@@ -45,7 +45,7 @@ State for every feature whether it works in Desktop, the CLI, or both. Where a h
 ## Documentation and versioning
 
 - Professional English. Update the mod's README, and the root README table, with any behaviour change.
-- Each mod has its own semantic version in its `plugin.json`. Bump it with every released change; do not set versions in the marketplace file.
+- Each mod has its own semantic version in its `plugin.json`, set only by the release workflow (see [Versioning and releases](#versioning-and-releases)). Do not set versions in the marketplace file.
 
 ## Git workflow
 
@@ -54,16 +54,28 @@ State for every feature whether it works in Desktop, the CLI, or both. Where a h
 - Never implement, commit or push directly on `main`.
 - Check the current branch and working tree before changing anything, and never overwrite unrelated changes you find there.
 - Start a new task from the latest `main`. Continue existing work in its existing branch and pull request.
-- Name branches in lowercase kebab-case with one of these prefixes, not a tool name such as `claude/` or `codex/`:
+- Before implementing, decide what the change really is and pick the branch type from it. Never pick a prefix arbitrarily or after a tool name such as `claude/` or `codex/`. If the work turns out to be of another type, move it to a correctly named branch.
+- Name branches `<type>/<short-description>`, descriptive, in lowercase kebab-case.
 
-| Prefix | For |
-| --- | --- |
-| `feature/` | new functionality |
-| `fix/` | bug fixes |
-| `docs/` | documentation |
-| `refactor/` | code refactoring |
-| `test/` | test-only changes |
-| `chore/` | maintenance |
+### Versioning and releases
+
+The branch type decides the version bump:
+
+| Branch prefix | For | Version bump |
+| --- | --- | --- |
+| `feature/` | new functionality | minor |
+| `fix/` | bug fixes | patch |
+| `breaking/` | any change that breaks existing behaviour, options or state | major |
+| `refactor/` | restructuring code | patch, if distributable files change |
+| `docs/` | documentation only | none |
+| `test/` | tests only | none |
+| `chore/` | maintenance | patch, only if distributable files change |
+
+- Breaking changes must use `breaking/`.
+- Each plugin starts at `1.0.0` and has its own version. Only affected plugins are bumped.
+- A plugin is affected when its distributable files change: anything under `plugins/<name>/` except `README.md`, `CHANGELOG.md`, `tsconfig.json`, `docs/` and `tests/`. Documentation, tests and repository infrastructure alone release nothing.
+- Versions are managed exclusively by the release workflow on `main`. Never change a plugin version on a development branch, in `plugin.json` or in the README. A new plugin is created at `1.0.0`.
+- The release commit that workflow makes is the only direct push to `main`.
 
 ### Commits and pull requests
 
