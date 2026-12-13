@@ -1,0 +1,11 @@
+{
+  "name": "session-cleaner",
+  "version": "0.2.0",
+  "description": "/clean-sessions: preview, then archive or delete inactive Desktop sessions that have no worktree",
+  "types": "./types/index.d.ts",
+  "author": {
+    "name": "amirbena"
+  },
+  "license": "MIT",
+  "repository": "https://github.com/amirbena/claude-code-mods"
+}

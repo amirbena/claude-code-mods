@@ -1,0 +1,9 @@
+.DS_Store
+node_modules/
+*.log
+.env
+.env.*
+# Written by Claude Code when a mod loads
+**/.claude-plugin/types/
+# Local Claude Code settings and worktrees
+.claude/

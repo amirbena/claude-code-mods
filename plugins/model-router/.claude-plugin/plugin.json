@@ -1,0 +1,37 @@
+{
+  "name": "model-router",
+  "version": "0.2.0",
+  "description": "Opt-in per session: sends trivial work to a cheaper model and only exceptionally hard work to a stronger one",
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "simpleModel": {
+      "type": "string",
+      "title": "Model for simple work",
+      "description": "Alias or full id",
+      "default": "haiku"
+    },
+    "normalModel": {
+      "type": "string",
+      "title": "Model for normal work",
+      "description": "Alias or full id",
+      "default": "sonnet"
+    },
+    "hardModel": {
+      "type": "string",
+      "title": "Model for hard work",
+      "description": "Alias or full id",
+      "default": "opus"
+    },
+    "downgradeMaxTokens": {
+      "type": "number",
+      "title": "Downgrade the main chat only below this many context tokens",
+      "description": "Switching models drops the prompt cache, so a long chat is cheaper left where it is",
+      "default": 60000
+    }
+  },
+  "author": {
+    "name": "amirbena"
+  },
+  "license": "MIT",
+  "repository": "https://github.com/amirbena/claude-code-mods"
+}
