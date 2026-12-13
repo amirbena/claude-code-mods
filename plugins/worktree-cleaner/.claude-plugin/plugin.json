@@ -1,0 +1,11 @@
+{
+  "name": "worktree-cleaner",
+  "version": "0.1.0",
+  "description": "/clean-worktrees: preview, then remove unused Claude Code git worktrees that are clean, merged and not tied to a live session",
+  "types": "./types/index.d.ts",
+  "author": {
+    "name": "amirbena"
+  },
+  "license": "MIT",
+  "repository": "https://github.com/amirbena/claude-code-mods"
+}
