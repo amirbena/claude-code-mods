@@ -100,7 +100,8 @@ Claude Code then checks in the background during interactive sessions, and a new
 ## Compatibility and verification status
 
 - Automated tests (`claude plugin test`) cover all three mods.
-- The install, update and uninstall commands above match the CLI's help, but installing from this GitHub repository, and updating an installed mod to a newer release, have **not been run end to end yet**.
+- Updating was tested with Claude Code 2.1.345: an installed model-router went from `1.0.0` to `1.1.0` with `marketplace update` followed by `plugin update`, without reinstalling. `plugin update` on its own still reported `1.0.0` as the latest. The test used a copy of this repository served over git HTTP on the same machine; loading the new version in a restarted session, and updating from Desktop, were not checked.
+- Installing and updating from this GitHub repository, automatic updates and `uninstall` have **not been run end to end yet**.
 - The model-router's baseline dialog and escalation approval are **not yet verified by hand** in Desktop or in a terminal.
 - session-cleaner and worktree-cleaner use the Desktop app's session tools, so they do not work in the CLI, in cloud sessions or in non-interactive (`-p`) runs.
 
