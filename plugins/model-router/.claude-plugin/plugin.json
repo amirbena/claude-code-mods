@@ -1,7 +1,7 @@
 {
   "name": "model-router",
   "version": "1.0.0",
-  "description": "Opt-in per session: picks a cheaper model for trivial work within a baseline you choose, and asks before going above it",
+  "description": "Opt-in per session: picks a model per task up to a ceiling you approve, and asks before going above it",
   "types": "./types/index.d.ts",
   "userConfig": {
     "simpleModel": {
@@ -21,6 +21,12 @@
       "title": "Model for hard work",
       "description": "Alias or full id",
       "default": "opus"
+    },
+    "exceptionalModel": {
+      "type": "string",
+      "title": "Model for exceptional work",
+      "description": "Alias or full id; used only where Fable is available",
+      "default": "fable"
     },
     "downgradeMaxTokens": {
       "type": "number",

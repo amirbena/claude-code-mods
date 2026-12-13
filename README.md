@@ -4,7 +4,7 @@ A collection of [Claude Code](https://claude.com/claude-code) mods, distributed 
 
 | Mod | What it does | Entry point | Desktop | CLI | Changes anything on its own? |
 | --- | --- | --- | --- | --- | --- |
-| [model-router](plugins/model-router) v1.0.0 | Picks Haiku, Sonnet or Opus per task, within a baseline you approve | `/route`, footer toggle | Yes | Yes (`/route`, status line) | No. Off until you enable it, every session |
+| [model-router](plugins/model-router) v1.0.0 | Picks Haiku, Sonnet, Opus or Fable per task, up to a ceiling you approve | `/route`, footer toggle | Yes | Yes (`/route`, status line) | No. Off until you enable it, every session |
 | [session-cleaner](plugins/session-cleaner) v1.0.0 | Archives or deletes inactive sessions | `/clean-sessions`, footer button | Yes | No | No. Preview, then confirm |
 | [worktree-cleaner](plugins/worktree-cleaner) v1.0.0 | Removes unused Claude Code git worktrees | `/clean-worktrees`, footer button | Yes | No | No. Preview, then confirm |
 
@@ -121,7 +121,7 @@ Claude Code then checks in the background during interactive sessions, and a new
 - Automated tests (`claude plugin test`) cover all three mods.
 - Updating was tested with Claude Code 2.1.345: an installed model-router went from `1.0.0` to `1.1.0` with `marketplace update` followed by `plugin update`, without reinstalling. `plugin update` on its own still reported `1.0.0` as the latest. The test used a copy of this repository served over git HTTP on the same machine; loading the new version in a restarted session, and updating from Desktop, were not checked.
 - Installing and updating from this GitHub repository, automatic updates and `uninstall` have **not been run end to end yet**.
-- The model-router's baseline dialog and escalation approval are **not yet verified by hand** in Desktop or in a terminal.
+- The model-router's activation dialogs, escalation approval, decline and `/clear` were tried by hand in a terminal with Claude Code 2.1.345. Its Desktop footer toggle and dialogs, and anything involving Fable, are **not verified by hand**.
 - session-cleaner and worktree-cleaner use the Desktop app's session tools, so they do not work in the CLI, in cloud sessions or in non-interactive (`-p`) runs.
 
 ## Safety and limitations
