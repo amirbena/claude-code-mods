@@ -59,6 +59,20 @@ State for every feature whether it works in Desktop, the CLI, or both. Where a h
 
 ### Versioning and releases
 
+Releases are made by the release workflow on `main`, at two scopes:
+
+| Scope | Tag | Release title | ZIP assets |
+| --- | --- | --- | --- |
+| One plugin | `<plugin>--v<version>` | `<plugin> v<version>` | that plugin |
+| Marketplace | `v<version>` | `v<version>` | every registered plugin |
+
+- The registered plugins are read from `marketplace.json`. Never hardcode them.
+- A run that releases only some of them makes plugin releases only. A run that releases all of them also makes a marketplace release, with the highest of their bumps. Plugin versions and tags stay independent.
+- The marketplace version starts at `1.0.0` and lives only in its tags.
+- Every ZIP is `<plugin>--v<version>.zip`, built from the tagged commit, with the plugin folder as its root and without tests, caches or credentials. It is an extra download; native marketplace installation and updates must keep working without it.
+- Write versions as `v1.2.0` in tags, titles and the README, and as `1.2.0` in `plugin.json`.
+- Never rename or delete a tag or release.
+
 The branch type decides the version bump:
 
 | Branch prefix | For | Version bump |

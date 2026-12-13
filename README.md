@@ -4,9 +4,9 @@ A collection of [Claude Code](https://claude.com/claude-code) mods, distributed 
 
 | Mod | What it does | Entry point | Desktop | CLI | Changes anything on its own? |
 | --- | --- | --- | --- | --- | --- |
-| [model-router](plugins/model-router) 1.0.0 | Picks Haiku, Sonnet or Opus per task, within a baseline you approve | `/route`, footer toggle | Yes | Yes (`/route`, status line) | No. Off until you enable it, every session |
-| [session-cleaner](plugins/session-cleaner) 1.0.0 | Archives or deletes inactive sessions | `/clean-sessions`, footer button | Yes | No | No. Preview, then confirm |
-| [worktree-cleaner](plugins/worktree-cleaner) 1.0.0 | Removes unused Claude Code git worktrees | `/clean-worktrees`, footer button | Yes | No | No. Preview, then confirm |
+| [model-router](plugins/model-router) v1.0.0 | Picks Haiku, Sonnet or Opus per task, within a baseline you approve | `/route`, footer toggle | Yes | Yes (`/route`, status line) | No. Off until you enable it, every session |
+| [session-cleaner](plugins/session-cleaner) v1.0.0 | Archives or deletes inactive sessions | `/clean-sessions`, footer button | Yes | No | No. Preview, then confirm |
+| [worktree-cleaner](plugins/worktree-cleaner) v1.0.0 | Removes unused Claude Code git worktrees | `/clean-worktrees`, footer button | Yes | No | No. Preview, then confirm |
 
 ## Prerequisites
 
@@ -46,7 +46,26 @@ If you already installed one of these mods from a local folder, uninstall that c
 
 ## Versions and releases
 
-Each mod is versioned on its own, and the table above shows the current versions. From `1.0.0` on, every release has a `<name>--v<version>` tag and [release notes](https://github.com/amirbena/claude-code-mods/releases). The install commands take the latest version on `main`, and `claude plugin update` brings you a change when the mod's version has changed. How releases are made is described in [CONTRIBUTING.md](CONTRIBUTING.md#releases).
+Each mod is versioned on its own, and the table above shows the current versions. There are two kinds of [release](https://github.com/amirbena/claude-code-mods/releases):
+
+| Release | Tag | Title | When | ZIP files attached |
+| --- | --- | --- | --- | --- |
+| One mod | `<name>--v<version>` | `<name> v<version>` | that mod's shipped files changed | that mod |
+| Marketplace (global) | `v<version>` | `v<version>` | every registered mod is released together | every registered mod |
+
+The marketplace version starts at `1.0.0` and is separate from the mod versions. A marketplace release does not change them, and each mod still gets its own release and tag. Changes to documentation, tests or repository tooling alone release nothing.
+
+The install commands above take the latest version on `main`, and `claude plugin update` brings you a change when the mod's version has changed. How releases are made is described in [CONTRIBUTING.md](CONTRIBUTING.md#releases).
+
+## Manual download
+
+Installing from the marketplace, as above, is the normal way and the only one that updates. As an extra option, each release has a `<name>--v<version>.zip` per mod, with the mod's folder at the root of the archive. Download it and load it for one terminal session:
+
+```bash
+claude --plugin-dir model-router--v1.0.0.zip
+```
+
+A mod loaded this way is not installed: pass the option each time, and download a newer ZIP to update. Do not also keep the same mod installed, or both copies run. Loading these ZIPs was checked with Claude Code 2.1.345 in the CLI. Desktop has not been checked. GitHub's own "Source code" archives hold the whole repository and are not these files.
 
 ## Update, disable, uninstall
 

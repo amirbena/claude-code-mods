@@ -58,15 +58,28 @@ Your branch name decides the next version, so choose it by what the change is:
 | `refactor/`, `chore/` | restructuring, maintenance | patch if a mod's shipped files change |
 | `docs/`, `test/` | documentation or tests only | none |
 
-Do not edit version numbers: each mod has its own, and they are set automatically after your pull request is merged. Changes to docs, tests or repository tooling alone release nothing. The full rules are in [AGENTS.md](AGENTS.md#versioning-and-releases).
+In the README table a version is written `v1.2.0`; in `plugin.json` it is `1.2.0`. Do not edit version numbers: each mod has its own, and they are set automatically after your pull request is merged. Changes to docs, tests or repository tooling alone release nothing. The full rules are in [AGENTS.md](AGENTS.md#versioning-and-releases).
 
 ## Releases
 
 This section is for maintainers. After a pull request is squash-merged, [release.yml](.github/workflows/release.yml) looks at what each mod has changed since its last `<name>--v<version>` tag, reads the source branch of the pull requests involved, and then:
 
 1. sets the new version in `plugin.json` and the README table,
-2. pushes one `chore(release): …` commit with an annotated tag per released mod,
-3. publishes a GitHub Release for each tag.
+2. pushes one `chore(release): …` commit with an annotated tag per released mod, plus a `v<version>` tag for a marketplace release,
+3. publishes a GitHub Release for each tag,
+4. builds the ZIP files from the tagged commits and uploads them.
+
+### Plugin and marketplace releases
+
+A mod's release is tagged `<name>--v<version>`, titled `<name> v<version>` and carries `<name>--v<version>.zip`.
+
+When one run releases every mod in `marketplace.json`, it also makes a marketplace release, tagged and titled `v<version>`, with one ZIP per mod. Its bump is the highest among the mods (minor if all of them are new). Mods released in separate runs do not add up to one: if only some change in a run, only those are released.
+
+The marketplace version has no file; its tags hold it. The first run that finds no `v<version>` tag creates `v1.0.0` from the mods as they are then.
+
+### ZIP files
+
+Each ZIP holds one mod's folder as committed at the tag: manifest, runtime files, resources and documentation, plus the repository `LICENSE`. Tests, `tsconfig.json`, caches, generated types and files that look like credentials are left out; the list is at the top of [release.py](scripts/release.py).
 
 The marketplace needs no publishing step: `marketplace.json` points at each mod's folder on `main` and holds no version, so Claude Code reads the new version from `plugin.json` once the release commit is pushed. The tag name is the one [Claude Code uses](https://code.claude.com/docs/en/plugin-dependencies) for plugin releases.
 
@@ -88,7 +101,9 @@ The bypass applies to every deploy key with write access, so do not add others. 
 
 ### When a release fails
 
-A release is all or nothing, so a failed run leaves no partial version. Fix the cause and re-run the workflow; it never bumps the same change twice and it publishes any GitHub Release that is still missing.
+Versions and tags are pushed all or nothing, so a failed run leaves no partial version. GitHub Releases and ZIPs come after the push and can be left incomplete. Fix the cause and re-run the workflow; it never bumps the same change twice, and it publishes any release and uploads any ZIP that is still missing, including for older tags. A ZIP that is already there is left alone.
+
+ZIPs are uploaded after a release is published, so GitHub's immutable releases setting must stay off.
 
 The workflow never guesses. If a shipped change has no merged pull request, or comes from a branch without a known type, every release stops. To unblock it, a maintainer chooses the version by hand: set it in `plugin.json` and the README, merge that, and tag the merged commit with `git tag -a <name>--v<version>`. This is the only exception to the rule against manual versions; CI will flag the pull request, so it needs a maintainer's bypass.
 
