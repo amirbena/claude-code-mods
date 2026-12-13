@@ -1,0 +1,33 @@
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write # GitHub Releases
+  pull-requests: read # the source branch of each merged pull request
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    # The release commit also carries [skip ci]; this is a second guard against recursion.
+    if: ${{ !startsWith(github.event.head_commit.message, 'chore(release):') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main # the current tip, so that a re-run sees releases already made
+          fetch-depth: 0
+          # A deploy key that may bypass the main ruleset. See CONTRIBUTING.md, "Releases".
+          ssh-key: ${{ secrets.RELEASE_DEPLOY_KEY }}
+      - name: Release the affected plugins
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          python3 -B scripts/release.py release
