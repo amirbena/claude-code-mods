@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { View } from '../types'
+import type { Baseline, View } from '../types'
 
 type Level = 'simple' | 'normal' | 'hard'
 
@@ -21,6 +21,17 @@ const ROUTED_AGENTS = ['general-purpose', 'claude', 'Explore', 'Plan']
 
 // Off until the person confirms, and never kept past the session.
 const routerEnabled = atom({ plugin: 'model-router', key: 'routerEnabled' } as const, false)
+
+// The approved ceiling, chosen when the router is enabled. Going above it asks first.
+const baseline = atom({ plugin: 'model-router', key: 'baseline' } as const, 'sonnet' as Baseline)
+
+const BASELINES: Record<string, Baseline> = {
+  'Sonnet — Balanced': 'sonnet',
+  'Opus — Quality first': 'opus',
+}
+
+const QUESTION =
+  'Enable the model router for this session? Pick a baseline. Sonnet (balanced): Sonnet for most tasks, Haiku for clearly trivial ones. Opus (quality first): Opus for demanding tasks, Sonnet or Haiku when that is enough. Going above the baseline asks you first.'
 
 // What the footer control and the status line show; the models are the ones that answered.
 const view = atom({ plugin: 'model-router', key: 'view' } as const, {} as View)
@@ -77,34 +88,78 @@ async function classify($: EngineInterface, text: string): Promise<Level | 'foll
 }
 
 let prompt = ''
-// The ongoing task's level. A follow-up inherits it, never below normal.
-let level: Level = 'normal'
+// The ongoing task's level, undefined when none is known (the baseline then
+// runs). A follow-up inherits it, never below normal.
+let level: Level | undefined
 let turn: { id: string; model: string | undefined } | undefined
+// The person's answer about going above the baseline, asked at most once per
+// task: a follow-up and the task's subagents share it.
+let approval: { model: string; answer: Promise<boolean> } | undefined
 let isAsking = false
 // Counts sessions, so an answer left over from an ended one enables nothing.
 let session = 0
 
 // Immediate. The task level goes too: work done while off is not followed.
 async function disable($: EngineInterface): Promise<void> {
-  level = 'normal'
+  level = undefined
   turn = undefined
+  approval = undefined
   await setEnabled($, false)
 }
 
-// Only the exact "Enable" answer turns routing on. A dismissed dialog, other
-// text, or a run with no one to ask leaves it off.
-async function enable($: EngineInterface, question: string): Promise<void> {
+// Only an exact baseline label turns routing on. Cancel, a dismissed dialog,
+// other text, or a run with no one to ask leaves it off.
+async function enable($: EngineInterface): Promise<void> {
   if (isAsking || (await read($, routerEnabled))) return
   isAsking = true
   const asked = session
   try {
-    const answer = await $.ui.ask(question, { header: 'Router', options: ['Enable', 'Cancel'] })
-    if (answer === 'Enable' && asked === session) await setEnabled($, true)
+    const answer = await $.ui.ask(QUESTION, { header: 'Router', options: [...Object.keys(BASELINES), 'Cancel'] })
+    const chosen = BASELINES[answer]
+    if (chosen !== undefined && asked === session) {
+      await update($, baseline, () => chosen)
+      await setEnabled($, true)
+    }
   } catch {
     // Dismissed.
   } finally {
     isAsking = false
   }
+}
+
+// An unknown model id cannot be ranked, so it counts as above the baseline.
+const isAbove = (model: string, cap: string): boolean =>
+  model !== cap && (rank(model) < 0 || rank(model) > rank(cap))
+
+// Only the exact "Approve" answer allows it. Declined, dismissed, or nobody to
+// ask all mean no.
+async function approve($: EngineInterface, model: string, cap: string): Promise<boolean> {
+  const asked = session
+  try {
+    const answer = await $.ui.ask(
+      `This task looks hard. Use ${short(model)} for it and its subagents? Otherwise it stays on ${short(cap)}.`,
+      { header: 'Router', options: ['Approve', `Stay on ${short(cap)}`] },
+    )
+
+    return answer === 'Approve' && asked === session && (await read($, routerEnabled))
+  } catch {
+    return false
+  }
+}
+
+// The configured model of the baseline's family, else the plain alias.
+function capFor(models: Record<Level, string>, chosen: Baseline): string {
+  const configured = chosen === 'opus' ? models.hard : models.normal
+
+  return rank(configured) === rank(chosen) ? configured : chosen
+}
+
+// `wanted`, or the baseline when `wanted` is above it and not approved.
+async function allowed($: EngineInterface, wanted: string, cap: string): Promise<string> {
+  if (!isAbove(wanted, cap)) return wanted
+  if (approval?.model !== wanted) approval = { model: wanted, answer: approve($, wanted, cap) }
+
+  return (await approval.answer) ? wanted : cap
 }
 
 export const register: Register = (on, options) => {
@@ -114,7 +169,6 @@ export const register: Register = (on, options) => {
     hard: String(options.hardModel ?? 'opus'),
   }
   const maxTokens = Number(options.downgradeMaxTokens ?? 60000)
-  const question = `Enable the model router for this session? It picks ${models.simple}, ${models.normal} or ${models.hard} for each task.`
 
   on('session.start', async ($, e, next) => {
     await $.command.register({ name: 'route', description: 'Model router: on, off, or status' })
@@ -156,7 +210,7 @@ export const register: Register = (on, options) => {
       <Box flexDirection="row" gap={1}>
         {!off && last.length > 0 && <Text dimColor>{last.join(' · ')}</Text>}
         <Text>Router</Text>
-        <Button key="toggle" plain label={off ? 'Router off' : 'Router on'} onPress={() => (off ? enable($, question) : disable($))}>
+        <Button key="toggle" plain label={off ? 'Router off' : 'Router on'} onPress={() => (off ? enable($) : disable($))}>
           <Svg source={switchSvg(!off)} width={28} height={16} alt={off ? 'Router off' : 'Router on'} />
         </Button>
         {await next(e)}
@@ -166,12 +220,12 @@ export const register: Register = (on, options) => {
 
   on('command.run', { command: 'route' }, async ($, e) => {
     const arg = e.args.trim()
-    if (arg === 'on') await enable($, question)
+    if (arg === 'on') await enable($)
     if (arg === 'off') await disable($)
     const off = !(await read($, routerEnabled))
 
     return {
-      text: `Model router is ${off ? 'off' : 'on'}. simple: ${models.simple}, normal: ${models.normal}, hard: ${models.hard}. Main chat downgrades below ${maxTokens} context tokens.`,
+      text: `Model router is ${off ? 'off' : `on, baseline ${await read($, baseline)}`}. simple: ${models.simple}, normal: ${models.normal}, hard: ${models.hard}. Main chat downgrades below ${maxTokens} context tokens.`,
     }
   })
 
@@ -195,23 +249,43 @@ export const register: Register = (on, options) => {
       // An empty prompt is the engine continuing the same task.
       const found = prompt === '' ? 'followup' : await classify($, prompt)
       // A follow-up or a failed classification never leads to the cheap model.
-      if (found === undefined || found === 'followup') level = level === 'hard' ? 'hard' : 'normal'
+      if (found === 'followup') level = level === undefined || level === 'hard' ? level : 'normal'
+      else if (found === undefined) level = level === 'hard' ? 'hard' : undefined
       else level = found
+      // A newly classified task asks again; a follow-up keeps the earlier answer.
+      if (found !== 'followup') approval = undefined
+
+      const cap = capFor(models, await read($, baseline))
+      let wanted = level === undefined ? cap : models[level]
+      // Hard work is never lowered from a stronger model the person picked.
+      if (level === 'hard' && rank(e.model) > rank(wanted)) wanted = e.model
+      const target = await allowed($, wanted, cap)
+      // Turned off while the dialog was up: the picked model runs as it is.
+      if (!(await read($, routerEnabled))) return yield* next(e)
 
       let model: string | undefined
       let isKept = false
-      const target = models[level]
       const from = rank(e.model)
       const to = rank(target)
-      if (from >= 0 && to > from) {
+      if (from >= 0 && to >= 0 && to !== from) {
+        // What would run with no saving: the session's model, held to the baseline.
+        const isCapped = isAbove(e.model, cap) && !isAbove(target, cap)
+        const held = isCapped ? cap : e.model
+        if (to >= rank(held)) model = target
+        else {
+          const { context } = await $.session.usage()
+          if ((context.tokens ?? 0) <= maxTokens) model = target
+          else {
+            isKept = true
+            // The cache never justifies staying above the baseline.
+            if (isCapped) model = cap
+          }
+        }
+      } else if (from >= 0 && to < 0) {
         model = target
-      } else if (from >= 0 && to >= 0 && to < from && level !== 'hard') {
-        const { context } = await $.session.usage()
-        if ((context.tokens ?? 0) <= maxTokens) model = target
-        else isKept = true
       }
       turn = { id: e.turnId, model }
-      const task = level
+      const task = level ?? 'normal'
       await update($, view, was => ({ ...was, running: model ?? e.model, task, isKept }))
       await show($)
     }
@@ -235,7 +309,12 @@ export const register: Register = (on, options) => {
     }
     const found = await classify($, e.prompt)
 
-    // A subagent has no earlier task to follow up on.
-    return next({ ...e, model: models[found === undefined || found === 'followup' ? 'normal' : found] })
+    // A subagent has no earlier task to follow up on: unsure means the baseline.
+    const cap = capFor(models, await read($, baseline))
+    const wanted = found === undefined || found === 'followup' ? cap : models[found]
+
+    const model = await allowed($, wanted, cap)
+
+    return next((await read($, routerEnabled)) ? { ...e, model } : e)
   })
 }

@@ -3,16 +3,20 @@ import type { On } from 'claude-code'
 import type { Engine } from 'claude-code/testing'
 
 const SONNET = 'claude-sonnet-5-5'
+const SONNET_BASE = 'Sonnet — Balanced'
+const OPUS_BASE = 'Opus — Quality first'
 const SPAWN = { tool_use_id: 'u', prompt: 'list the files', description: 'list', subagentType: 'general-purpose', provider: { plugin: 'engine', tier: 'core' }, parentModel: 'claude-opus-5-5' }
 
 // Stands for the engine. The classifier gives `answers` in order; `null` fails.
-// `choices` answers the confirmation dialog in order; `null` dismisses it. Left empty, it confirms.
+// `choices` answers the dialogs in order; `null` dismisses one. Left empty, it
+// picks the Sonnet baseline and approves any escalation.
 function engine(on: On, answers: (string | null)[], tokens = 1000, desktop = false, answeredBy?: string, choices: (string | null)[] = []) {
   const dialogs: string[] = []
   on('tool.call', { tool: 'AskUserQuestion' }, (_, e) => {
     const { question } = e.questions[0]!
     dialogs.push(question)
-    const choice = choices.length === 0 ? 'Enable' : choices.shift()
+    const fallback = question.startsWith('Enable') ? SONNET_BASE : 'Approve'
+    const choice = choices.length === 0 ? fallback : choices.shift()
 
     return choice == null ? { deny: 'dismissed' } : ({ result: { questions: e.questions, answers: { [question]: choice } } } as never)
   })
@@ -276,4 +280,81 @@ test('the classifier is told to prefer normal over hard', async ($, on) => {
   await run($, 'review this change')
   expect(instructions[0]).toContain('unsure between normal and hard, answer normal')
   expect(instructions[0]).toContain('is not that evidence')
+})
+
+test('hard work asks before going above the Sonnet baseline', async ($, on) => {
+  const { sent, dialogs } = engine(on, ['hard'])
+  await route($, 'on')
+  await run($, 'design the new event pipeline')
+  expect(dialogs.length).toBe(2)
+  expect(dialogs[1]).toContain('Use opus')
+  expect(sent).toEqual(['opus'])
+})
+
+for (const [how, choice] of [['declining', 'Stay on sonnet'], ['dismissing', null], ['typing something else', 'sure']] as const) {
+  test(`${how} the escalation stays on the baseline, subagents and follow-ups too`, async ($, on) => {
+    const { sent, dialogs } = engine(on, ['hard', 'hard', 'followup'], 1000, false, undefined, [SONNET_BASE, choice])
+    await route($, 'on')
+    await run($, 'design the new event pipeline')
+    expect(await $.agent.spawn(SPAWN as never)).toMatchObject({ model: 'sonnet' })
+    await run($, 'continue')
+    expect(sent).toEqual([SONNET, SONNET])
+    expect(dialogs.length).toBe(2)
+  })
+}
+
+test('each new hard task asks again', async ($, on) => {
+  const { dialogs } = engine(on, ['hard', 'hard'])
+  await route($, 'on')
+  await run($, 'design the new event pipeline')
+  await run($, 'now find the consistency bug')
+  expect(dialogs.length).toBe(3)
+})
+
+test('a hard subagent of an easy task asks, and a declined one gets the baseline', async ($, on) => {
+  const { dialogs } = engine(on, ['hard'], 1000, false, undefined, [SONNET_BASE, 'Stay on sonnet'])
+  await route($, 'on')
+  expect(await $.agent.spawn(SPAWN as never)).toMatchObject({ model: 'sonnet' })
+  expect(dialogs.length).toBe(2)
+})
+
+test('the Opus baseline runs hard work on opus without asking, and downgrades the rest', async ($, on) => {
+  const { sent, dialogs } = engine(on, ['hard', 'normal', 'simple', 'hard'], 1000, false, undefined, [OPUS_BASE])
+  await route($, 'on')
+  for (const text of ['design it', 'add a retry', 'git status', 'find the race']) await run($, text, 'claude-opus-5-5')
+  expect(sent).toEqual(['claude-opus-5-5', 'sonnet', 'haiku', 'claude-opus-5-5'])
+  expect(dialogs.length).toBe(1)
+})
+
+test('returning to the Opus baseline after a downgrade does not ask', async ($, on) => {
+  const { sent, dialogs } = engine(on, ['simple', 'hard'], 1000, false, undefined, [OPUS_BASE])
+  await route($, 'on')
+  await run($, 'git status')
+  await run($, 'design it')
+  expect(sent).toEqual(['haiku', 'opus'])
+  expect(dialogs.length).toBe(1)
+})
+
+test('under the Opus baseline an unclassified task runs on opus', async ($, on) => {
+  const { sent } = engine(on, [null, 'followup'], 1000, false, undefined, [OPUS_BASE])
+  await route($, 'on')
+  await run($, 'something')
+  await run($, 'continue')
+  expect(sent).toEqual(['opus', 'opus'])
+  expect(await $.agent.spawn(SPAWN as never)).toMatchObject({ model: 'opus' })
+})
+
+test('a session model above the baseline is brought down even in a long chat', async ($, on) => {
+  const { sent } = engine(on, ['normal', 'simple'], 150000)
+  await route($, 'on')
+  await run($, 'add a retry', 'claude-opus-5-5')
+  await run($, 'git status', 'claude-opus-5-5')
+  expect(sent).toEqual(['sonnet', 'sonnet'])
+})
+
+test('a configured model above the baseline needs approval too', async ($, on) => {
+  const { sent } = engine(on, ['hard'], 1000, false, undefined, [SONNET_BASE, null])
+  await route($, 'on')
+  await run($, 'design it', 'claude-haiku-5-5')
+  expect(sent).toEqual(['sonnet'])
 })

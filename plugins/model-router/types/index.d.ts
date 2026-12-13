@@ -1,3 +1,5 @@
+export type Baseline = 'sonnet' | 'opus'
+
 export type View = {
   running?: string
   task?: 'simple' | 'normal' | 'hard'
@@ -6,6 +8,6 @@ export type View = {
 
 declare module 'claude-code' {
   interface PluginState {
-    'model-router': { routerEnabled: boolean; view: View }
+    'model-router': { routerEnabled: boolean; baseline: Baseline; view: View }
   }
 }
