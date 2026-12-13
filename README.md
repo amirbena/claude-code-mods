@@ -4,9 +4,9 @@ A collection of [Claude Code](https://claude.com/claude-code) mods, distributed 
 
 | Mod | What it does | Entry point | Desktop | CLI | Changes anything on its own? |
 | --- | --- | --- | --- | --- | --- |
-| [model-router](plugins/model-router) 0.3.0 | Picks Haiku, Sonnet or Opus per task, within a baseline you approve | `/route`, footer toggle | Yes | Yes (`/route`, status line) | No. Off until you enable it, every session |
-| [session-cleaner](plugins/session-cleaner) 0.2.0 | Archives or deletes inactive sessions | `/clean-sessions`, footer button | Yes | No | No. Preview, then confirm |
-| [worktree-cleaner](plugins/worktree-cleaner) 0.1.0 | Removes unused Claude Code git worktrees | `/clean-worktrees`, footer button | Yes | No | No. Preview, then confirm |
+| [model-router](plugins/model-router) 1.0.0 | Picks Haiku, Sonnet or Opus per task, within a baseline you approve | `/route`, footer toggle | Yes | Yes (`/route`, status line) | No. Off until you enable it, every session |
+| [session-cleaner](plugins/session-cleaner) 1.0.0 | Archives or deletes inactive sessions | `/clean-sessions`, footer button | Yes | No | No. Preview, then confirm |
+| [worktree-cleaner](plugins/worktree-cleaner) 1.0.0 | Removes unused Claude Code git worktrees | `/clean-worktrees`, footer button | Yes | No | No. Preview, then confirm |
 
 ## Prerequisites
 

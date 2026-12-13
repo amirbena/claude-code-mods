@@ -1,6 +1,6 @@
 {
   "name": "model-router",
-  "version": "0.3.0",
+  "version": "1.0.0",
   "description": "Opt-in per session: picks a cheaper model for trivial work within a baseline you choose, and asks before going above it",
   "types": "./types/index.d.ts",
   "userConfig": {
