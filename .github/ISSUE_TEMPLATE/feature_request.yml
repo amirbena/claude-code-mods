@@ -1,0 +1,22 @@
+name: Feature request
+description: Suggest an improvement or a new mod.
+body:
+  - type: input
+    id: mod
+    attributes:
+      label: Affected mod or new mod proposal
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem are you trying to solve?
+    validations:
+      required: true
+  - type: textarea
+    id: request
+    attributes:
+      label: What would you like to see?
+      description: Any other context is welcome here too.
+    validations:
+      required: true

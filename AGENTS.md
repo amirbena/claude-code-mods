@@ -47,9 +47,32 @@ State for every feature whether it works in Desktop, the CLI, or both. Where a h
 - Professional English. Update the mod's README, and the root README table, with any behaviour change.
 - Each mod has its own semantic version in its `plugin.json`. Bump it with every released change; do not set versions in the marketplace file.
 
-## Git
+## Git workflow
 
-Branch from `main` as `feature/`, `fix/` or `docs/`, make focused commits, open a pull request, and do not merge it yourself.
+### Branches
+
+- Never implement, commit or push directly on `main`.
+- Check the current branch and working tree before changing anything, and never overwrite unrelated changes you find there.
+- Start a new task from the latest `main`. Continue existing work in its existing branch and pull request.
+- Name branches in lowercase kebab-case with one of these prefixes, not a tool name such as `claude/` or `codex/`:
+
+| Prefix | For |
+| --- | --- |
+| `feature/` | new functionality |
+| `fix/` | bug fixes |
+| `docs/` | documentation |
+| `refactor/` | code refactoring |
+| `test/` | test-only changes |
+| `chore/` | maintenance |
+
+### Commits and pull requests
+
+- Keep commits focused and meaningful, and review the changes before committing and publishing them.
+- Every change reaches `main` through a pull request.
+- Run the relevant validation and report results and limitations accurately.
+- Never force-push, merge automatically or bypass branch protection without explicit maintainer approval.
+- Prefer squash merging.
+- Write pull request descriptions for people: short and natural, following the [template](.github/PULL_REQUEST_TEMPLATE.md), not a generated report.
 
 ## Style
 

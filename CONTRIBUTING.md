@@ -1,6 +1,22 @@
 # Contributing
 
-## Structure
+Thanks for helping out. Bug reports, ideas, documentation fixes and new mods are all welcome.
+
+## Reporting a bug or suggesting something
+
+[Open an issue](https://github.com/amirbena/claude-code-mods/issues/new/choose) and pick the bug report or feature request form. If neither fits, a blank issue is fine. Remove anything private from logs and screenshots first.
+
+## Sending a change
+
+1. Fork the repository (or branch, if you have write access) from the latest `main`.
+2. Name the branch `feature/…`, `fix/…`, `docs/…`, `refactor/…`, `test/…` or `chore/…`, in lowercase kebab-case.
+3. Make your change in focused commits.
+4. Run the checks below.
+5. Open a pull request against `main` and say what changed, why, and how you tested it. If you could not try something, just say so.
+
+If you use an AI coding agent, point it at [AGENTS.md](AGENTS.md), which holds the full engineering and safety rules.
+
+## Repository layout
 
 ```text
 .claude-plugin/marketplace.json   the marketplace listing
@@ -34,15 +50,7 @@ If you have the same mod installed, disable it first so it does not run twice. L
 
 Each mod is versioned on its own with semantic versioning in its `plugin.json`: patch for fixes, minor for features, major for breaking changes (before 1.0, a breaking change may be a minor). Users receive a change through `claude plugin update` only when the version changes. Do not repeat versions in the marketplace file.
 
-## Branches, commits and pull requests
-
-- Branch names: `feature/<topic>`, `fix/<topic>`, `docs/<topic>`.
-- Commits are focused and say why, for example `model-router: ask before going above the baseline`.
-- A pull request targets `main` and states what changed, how it was verified, and what was not verified.
-
-## Required validation
-
-Run all of these before opening a pull request:
+## Checks
 
 ```bash
 claude plugin validate .
@@ -52,10 +60,10 @@ claude plugin validate .
 for mod in plugins/*; do claude plugin test "$mod"; done
 ```
 
-Then try the changed behaviour by hand on each surface you claim to support, or say in the pull request that you did not.
+Then try the changed behaviour by hand where you can.
 
 ## Security and privacy
 
-- Review every file and the diff before committing. No credentials, tokens, personal or machine-specific paths, session data, transcripts, runtime state or private repository references. Use generic examples such as `/repo`.
-- Destructive operations follow the rules in [AGENTS.md](AGENTS.md#security-and-destructive-operations).
-- Report a security problem privately through GitHub rather than in a public issue.
+- Do not commit credentials, personal paths, session data, transcripts or private repository references. Use generic examples such as `/repo`.
+- Changes to anything that deletes or archives must keep the [safety rules](AGENTS.md#security-and-destructive-operations).
+- Please report security problems privately through GitHub rather than in a public issue.

@@ -1,0 +1,34 @@
+name: Bug report
+description: Something in a mod does not work as expected.
+body:
+  - type: markdown
+    attributes:
+      value: Please remove tokens, personal paths, session content and other private information, including from screenshots.
+  - type: input
+    id: mod
+    attributes:
+      label: Affected mod
+      placeholder: model-router, session-cleaner, worktree-cleaner or not sure
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, Desktop or CLI, Claude Code version, and the mod version if you know it.
+      placeholder: macOS, Desktop, Claude Code 2.1.345, model-router 0.3.0
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Describe the bug
+      description: What happened, and what did you expect? Logs and screenshots are welcome here.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true
