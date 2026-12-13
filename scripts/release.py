@@ -232,10 +232,13 @@ def check(branch, base):
 
 
 def version_tags(name):
-    """This plugin's release tags, oldest version first."""
+    """This plugin's release tags, oldest version first.
+
+    Named <plugin>--v<version>, as Claude Code resolves plugin versions from tags.
+    """
     found = []
-    for tag in git("tag", "--list", "%s-v*" % name).splitlines():
-        version = tag[len(name) + 2 :]
+    for tag in git("tag", "--list", "%s--v*" % name).splitlines():
+        version = tag[len(name) + 3 :]
         if SEMVER_RE.fullmatch(version):
             found.append((tuple(map(int, version.split("."))), version, tag))
     return [(version, tag) for _, version, tag in sorted(found)]
@@ -353,7 +356,7 @@ def release(dry_run=False):
         git("commit", "-m", "chore(release): %s [skip ci]" % summary)
     tags = []
     for name, (version, notes) in plan.items():
-        tags.append("%s-v%s" % (name, version))
+        tags.append("%s--v%s" % (name, version))
         git("tag", "--annotate", "--cleanup=verbatim", "--file=-", tags[-1], stdin=notes)
     # All or nothing: a rejected push leaves no commit and no tag behind.
     git("push", "--atomic", "origin", "HEAD:refs/heads/main", *["refs/tags/" + tag for tag in tags])

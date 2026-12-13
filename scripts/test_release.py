@@ -117,10 +117,11 @@ class Releases(Repo):
         self.release()
         self.assertEqual((self.version("one"), self.version("two")), ("1.0.0", "1.0.0"))
         self.assertIn("| [one](plugins/one) 1.0.0 |", Path("README.md").read_text())
-        self.assertEqual(self.tags(), ["one-v1.0.0", "two-v1.0.0"])
-        self.assertEqual(sorted(self.releases), ["one-v1.0.0", "two-v1.0.0"])
-        self.assertIn("First release of one", self.releases["one-v1.0.0"])
-        self.assertIn("refs/tags/one-v1.0.0", self.remote_tags())
+        self.assertEqual(self.tags(), ["one--v1.0.0", "two--v1.0.0"])
+        self.assertEqual(sorted(self.releases), ["one--v1.0.0", "two--v1.0.0"])
+        self.assertIn("First release of one", self.releases["one--v1.0.0"])
+        self.assertEqual(release.git("cat-file", "-t", "one--v1.0.0").strip(), "tag")  # annotated
+        self.assertIn("refs/tags/one--v1.0.0", self.remote_tags())
         self.assertIn("[skip ci]", release.git("log", "-1", "--format=%s"))
 
     def test_rerun_changes_nothing(self):
@@ -137,7 +138,7 @@ class Releases(Repo):
             self.release()
             self.assertEqual(self.version("one"), expected, branch)
             self.assertEqual(self.version("two"), "1.0.0")
-        self.assertIn("Change plugins/one/hooks/register.tsx (#5)", self.releases["one-v2.0.0"])
+        self.assertIn("Change plugins/one/hooks/register.tsx (#5)", self.releases["one--v2.0.0"])
 
     def test_no_release_for_docs_tests_and_infrastructure(self):
         self.release()
@@ -180,7 +181,7 @@ class Releases(Repo):
         head = self.head()
         self.release()
         self.assertEqual(self.head(), head)
-        self.assertEqual(sorted(self.releases), ["one-v1.0.0", "two-v1.0.0"])
+        self.assertEqual(sorted(self.releases), ["one--v1.0.0", "two--v1.0.0"])
 
     def test_rejected_push_publishes_nothing_and_a_fresh_run_succeeds(self):
         start = self.head()

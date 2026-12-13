@@ -46,7 +46,7 @@ If you already installed one of these mods from a local folder, uninstall that c
 
 ## Versions and releases
 
-Each mod is versioned on its own, and the table above shows the current versions. From `1.0.0` on, every release has a `<name>-v<version>` tag and [release notes](https://github.com/amirbena/claude-code-mods/releases). The install commands take the latest version on `main`, and `claude plugin update` brings you a change when the mod's version has changed. How releases are made is described in [CONTRIBUTING.md](CONTRIBUTING.md#releases).
+Each mod is versioned on its own, and the table above shows the current versions. From `1.0.0` on, every release has a `<name>--v<version>` tag and [release notes](https://github.com/amirbena/claude-code-mods/releases). The install commands take the latest version on `main`, and `claude plugin update` brings you a change when the mod's version has changed. How releases are made is described in [CONTRIBUTING.md](CONTRIBUTING.md#releases).
 
 ## Update, disable, uninstall
 
@@ -78,12 +78,29 @@ To remove the marketplace itself:
 claude plugin marketplace remove claude-code-mods
 ```
 
-Restart the session (or run `/reload-plugins`) after an update.
+Update the marketplace first, so that Claude Code sees the new version, then the mod. Restart the session (or run `/reload-plugins`) to load it. In a terminal session you can instead open `/plugin`, choose the mod on the **Installed** tab and select **Update now**. There is no need to uninstall first.
+
+## Automatic updates
+
+Claude Code supports them, but they are **off by default** for third-party marketplaces such as this one. To turn them on, open `/plugin` in a terminal session, go to **Marketplaces**, select `claude-code-mods` and enable auto-update. Or set it in `~/.claude/settings.json`:
+
+```json
+{
+  "extraKnownMarketplaces": {
+    "claude-code-mods": {
+      "source": { "source": "github", "repo": "amirbena/claude-code-mods" },
+      "autoUpdate": true
+    }
+  }
+}
+```
+
+Claude Code then checks in the background during interactive sessions, and a new version loads at the next start or after `/reload-plugins`. `DISABLE_AUTOUPDATER=1` turns this off too, unless `FORCE_AUTOUPDATE_PLUGINS=1` is set. This follows the [Claude Code documentation](https://code.claude.com/docs/en/discover-plugins) and has not been tried with this marketplace, in the CLI or in Desktop.
 
 ## Compatibility and verification status
 
 - Automated tests (`claude plugin test`) cover all three mods.
-- The install, update and uninstall commands above match the CLI's help, but installing from this GitHub repository has **not been run end to end yet**.
+- The install, update and uninstall commands above match the CLI's help, but installing from this GitHub repository, and updating an installed mod to a newer release, have **not been run end to end yet**.
 - The model-router's baseline dialog and escalation approval are **not yet verified by hand** in Desktop or in a terminal.
 - session-cleaner and worktree-cleaner use the Desktop app's session tools, so they do not work in the CLI, in cloud sessions or in non-interactive (`-p`) runs.
 

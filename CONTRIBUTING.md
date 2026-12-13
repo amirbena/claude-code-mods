@@ -62,11 +62,15 @@ Do not edit version numbers: each mod has its own, and they are set automaticall
 
 ## Releases
 
-This section is for maintainers. After a pull request is squash-merged, [release.yml](.github/workflows/release.yml) looks at what each mod has changed since its last `<name>-v<version>` tag, reads the source branch of the pull requests involved, and then:
+This section is for maintainers. After a pull request is squash-merged, [release.yml](.github/workflows/release.yml) looks at what each mod has changed since its last `<name>--v<version>` tag, reads the source branch of the pull requests involved, and then:
 
 1. sets the new version in `plugin.json` and the README table,
-2. pushes one `chore(release): …` commit with a tag per released mod,
+2. pushes one `chore(release): …` commit with an annotated tag per released mod,
 3. publishes a GitHub Release for each tag.
+
+The marketplace needs no publishing step: `marketplace.json` points at each mod's folder on `main` and holds no version, so Claude Code reads the new version from `plugin.json` once the release commit is pushed. The tag name is the one [Claude Code uses](https://code.claude.com/docs/en/plugin-dependencies) for plugin releases.
+
+Between a merge and its release commit, `main` has new code under the old version. Existing users are not offered it until the version changes, so a failed release delays their update; a new install in that window already gets the new code.
 
 A mod with no tag yet is released as `1.0.0`. Merges that arrive while a release is running are released together, with the highest bump among them.
 
@@ -77,16 +81,16 @@ The `main` ruleset requires pull requests, so the workflow needs permission to p
 1. Create a key pair without a passphrase: `ssh-keygen -t ed25519 -N "" -f release-key`.
 2. **Settings → Deploy keys**: add `release-key.pub` with **Allow write access**.
 3. **Settings → Secrets and variables → Actions**: add the contents of `release-key` as the secret `RELEASE_DEPLOY_KEY`.
-4. **Settings → Rules → main → Bypass list**: add **Deploy keys**.
+4. **Settings → Rules → Rulesets → main → Bypass list**: add **Deploy keys**, and keep the existing entries.
 5. Delete both key files.
 
-The bypass applies to every deploy key with write access, so do not add others. Apart from the key, the workflow token needs only `contents: write` and `pull-requests: read`, which the workflow declares.
+The bypass applies to every deploy key with write access, so do not add others. The key is what pushes the version commit and the tags. Apart from it, the workflow token needs only `contents: write` (GitHub Releases) and `pull-requests: read`; the workflow declares both, so the repository's default workflow permissions can stay read-only.
 
 ### When a release fails
 
 A release is all or nothing, so a failed run leaves no partial version. Fix the cause and re-run the workflow; it never bumps the same change twice and it publishes any GitHub Release that is still missing.
 
-The workflow never guesses. If a shipped change has no merged pull request, or comes from a branch without a known type, every release stops. To unblock it, a maintainer chooses the version by hand: set it in `plugin.json` and the README, merge that, and tag the merged commit `<name>-v<version>`. This is the only exception to the rule against manual versions; CI will flag the pull request, so it needs a maintainer's bypass.
+The workflow never guesses. If a shipped change has no merged pull request, or comes from a branch without a known type, every release stops. To unblock it, a maintainer chooses the version by hand: set it in `plugin.json` and the README, merge that, and tag the merged commit with `git tag -a <name>--v<version>`. This is the only exception to the rule against manual versions; CI will flag the pull request, so it needs a maintainer's bypass.
 
 ### Checking locally
 
