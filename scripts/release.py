@@ -362,6 +362,11 @@ def write_versions(plan):
         set_version(manifest_path(name), re.compile(r'("version"\s*:\s*")([^"]*)(")'), version)
         row = readme_row(name).pattern + r"()"
         set_version("README.md", re.compile(row, re.MULTILINE), version)
+        # The manual download example names a ZIP; keep it on the released one.
+        readme = Path("README.md")
+        zips = r"(?<![a-z0-9-])(%s--v)\d+\.\d+\.\d+(?=\.zip)" % re.escape(name)
+        text = re.sub(zips, lambda match: match.group(1) + version, readme.read_text(encoding="utf-8"))
+        readme.write_text(text, encoding="utf-8")
 
 
 def file_at(ref, path):
