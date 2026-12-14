@@ -4,7 +4,7 @@ Small add-ons ("mods") for [Claude Code](https://claude.com/claude-code): route 
 
 | Mod | What it does | Entry point | Desktop | CLI | Changes anything on its own? |
 | --- | --- | --- | --- | --- | --- |
-| [model-router](plugins/model-router) v1.1.0 | Picks Haiku, Sonnet, Opus or Fable per task, up to a ceiling you approve | `/route`, footer toggle | Yes | Yes (`/route`, status line) | No. Off until you enable it, every session |
+| [model-router](plugins/model-router) v1.1.1 | Picks Haiku, Sonnet, Opus or Fable per task, up to a ceiling you approve | `/route`, footer toggle | Yes | Yes (`/route`, status line) | No. Off until you enable it, every session |
 | [session-cleaner](plugins/session-cleaner) v1.0.0 | Archives or deletes inactive sessions | `/clean-sessions`, footer button | Yes | No | No. Preview, then confirm |
 | [worktree-cleaner](plugins/worktree-cleaner) v1.0.0 | Removes unused Claude Code git worktrees | `/clean-worktrees`, footer button | Yes | No | No. Preview, then confirm |
 
@@ -163,7 +163,7 @@ Checked:
 Installing from the marketplace is the normal way and the only one that updates. Each [release](https://github.com/amirbena/claude-code-mods/releases) also has a ZIP per mod. Download it, then from your **terminal**, in the folder that holds it, load it for one session:
 
 ```bash
-claude --plugin-dir model-router--v1.1.0.zip
+claude --plugin-dir model-router--v1.1.1.zip
 ```
 
 A mod loaded this way is not installed: pass the option each time, and download a newer ZIP to update. Do not also keep the same mod installed, or both copies run. Loading these ZIPs was checked with Claude Code 2.1.345 in the CLI, not in Desktop. GitHub's own "Source code" archives hold the whole repository and are not these files.
