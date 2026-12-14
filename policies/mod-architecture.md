@@ -147,8 +147,14 @@ Name a module after what it does (`eligibility.ts`), not its kind (`helpers.ts`)
 ## Code
 
 - Prefer explicit types to `any` wherever the SDK types allow it. Narrow untrusted tool and process output before using it.
-- Add concise JSDoc to contracts, lifecycle and safety invariants that the code does not show, such as why a check runs twice. Do not document the obvious.
+- Give every important function a short JSDoc: hook workflows, rules that decide what is allowed or chosen, calls that change something outside the mod, and anything destructive. Trivial helpers need none.
+- Say what the code does not show: the contract, lifecycle or safety invariant, such as why a check runs twice. One to three lines, not a restatement of the name.
 - Keep every existing security protection and destructive-operation safeguard from [AGENTS.md](../AGENTS.md#security-and-destructive-operations). Moving code must not change the order of checks, what fails closed or what needs confirmation.
+
+```ts
+/** Why a session may not be touched, or null when it may. An unknown state blocks it. */
+function blocker(session: Session, rows: Session[]): string | null {
+```
 
 ## Refactoring
 
