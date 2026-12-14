@@ -18,8 +18,15 @@ const PANE = {
   },
 } as const
 
+const SAVED = '/home/u/.claude/projects/-repo/s1/tool-results/toolu_1.txt'
+// The runtime's notice for an oversized reply.
+const notice = (path: string) =>
+  `<persisted-output>\nOutput too large (50.2KB). Full output saved to: ${path}\n\n` +
+  `Preview (first 2KB):\n[{"sessionId":"\n...\n</persisted-output>`
+type Saved = { path?: string; body?: string; isLink?: boolean; inResult?: boolean }
+
 /** Stands for the app and git: one repository with four worktrees. */
-function host(on: any, { canList = true } = {}) {
+function host(on: any, { canList = true, saved = undefined as Saved | undefined } = {}) {
   const removals: string[][] = []
   const trees = ['done', 'dirty', 'used', 'locked']
   const session = {
@@ -38,11 +45,22 @@ function host(on: any, { canList = true } = {}) {
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('tool.call', (_: any, e: any) => {
     const reply = (value: unknown) => ({ result: {}, text: JSON.stringify(value) })
-    if (e.tool.endsWith('list_sessions'))
+    if (e.tool.endsWith('list_sessions')) {
+      // As seen in Desktop: the structured result can hold the whole reply beside the notice.
+      if (saved)
+        return {
+          result: saved.inResult ? JSON.stringify([session]) : {},
+          text: notice(saved.path ?? SAVED),
+        }
       return canList ? reply([session]) : { deny: 'unavailable' }
+    }
     return reply(e.session_id === 'self' ? self : session)
   })
-  on('fs.stat', () => ({ value: { kind: 'file', size: 1, mtimeMs: 0 } }))
+  on('fs.stat', (_: any, e: any) => ({
+    value: { kind: 'file', size: 1, mtimeMs: 0, isLink: false, realPath: e.path },
+  }))
+  on('session.id', () => ({ value: 's1' }))
+  on('fs.read', () => ({ value: saved?.body ?? JSON.stringify([session]) }))
   on('process.run', (_: any, e: any) => {
     const argv: string[] = e.argv
     const cwd: string = e.init?.cwd ?? ''
@@ -95,5 +113,51 @@ test('a failed scan removes nothing and offers no removal', async ($, on) => {
   await shows(ui, /Scan failed/)
   expect(await ui.find({ key: 'act' })).toBeUndefined()
   expect(removals.length).toBe(0)
+  await ui.unmount()
+})
+
+test('an oversized list still protects the worktrees its sessions use', async ($, on) => {
+  const { removals } = host(on, { saved: {} })
+  await $.command.run({ command: 'clean-worktrees', args: '' } as any)
+  const ui = await $.ui.mount(PANE)
+  await shows(ui, /^1 removable/)
+  await shows(ui, /^3 protected/)
+  await ui.press({ key: 'act' })
+  await ui.press({ key: 'confirm' })
+  expect(removals).toEqual([['git', 'worktree', 'remove', `${WT}done`]])
+  await ui.unmount()
+})
+
+test('saved content blocks are unwrapped', async ($, on) => {
+  const blocks = JSON.stringify([{ type: 'text', text: '[]' }])
+  host(on, { saved: { body: blocks } })
+  await $.command.run({ command: 'clean-worktrees', args: '' } as any)
+  const ui = await $.ui.mount(PANE)
+  await shows(ui, /removable/)
+  await ui.unmount()
+})
+
+for (const [name, saved] of [
+  ['a path outside the tool results', { path: '/home/u/.ssh/id_rsa' }],
+  ['a parent-directory path', { path: SAVED.replace('/-repo/', '/../') }],
+  ['a cut-off copy', { body: '[{"sessionId":' }],
+  ['a reply that is not a session list', { body: '{"sessions":[]}' }],
+] as const)
+  test(`removes nothing on ${name}`, async ($, on) => {
+    const { removals } = host(on, { saved })
+    await $.command.run({ command: 'clean-worktrees', args: '' } as any)
+    const ui = await $.ui.mount(PANE)
+    await shows(ui, /Scan failed/)
+    expect(await ui.find({ key: 'act' })).toBeUndefined()
+    expect(await ui.find({ key: 'retry' })).toBeTruthy()
+    expect(removals.length).toBe(0)
+    await ui.unmount()
+  })
+
+test('recovers an oversized list from the structured result', async ($, on) => {
+  host(on, { saved: { inResult: true, path: '/not/read' } })
+  await $.command.run({ command: 'clean-worktrees', args: '' } as any)
+  const ui = await $.ui.mount(PANE)
+  await shows(ui, /^1 removable/)
   await ui.unmount()
 })

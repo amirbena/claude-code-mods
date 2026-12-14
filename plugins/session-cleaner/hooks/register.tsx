@@ -7,6 +7,7 @@ const PANE = 'session-cleaner'
 const API = 'mcp__ccd_session_mgmt__'
 const BATCH = 25 // the app's limit for one delete approval card
 const DAY = 86_400_000
+const LIMIT = 500
 const RESTING = ['idle', 'unread', 'failed']
 
 type Session = {
@@ -42,21 +43,100 @@ const pendingDelete = atom(
 
 async function api($: EngineInterface, name: string, args: Record<string, unknown>) {
   const ran: any = await $.tool.call({ tool: API + name, ...args } as any)
-  const text: string =
-    ran.deny ??
-    ran.text ??
-    (typeof ran.result === 'string'
+  const raw: string =
+    typeof ran.result === 'string'
       ? ran.result
-      : (ran.result ?? []).map((b: any) => b.text ?? '').join(''))
-  if (ran.deny || ran.isError) throw new Error(text)
-  return text
+      : Array.isArray(ran.result)
+        ? ran.result.map((b: any) => b.text ?? '').join('')
+        : ''
+  const text: string = ran.deny ?? ran.text ?? raw
+  if (ran.deny || ran.isError) throw new Error(`${name}: ${text.slice(0, 160)}`)
+  return { text, raw }
 }
 
-const list = async ($: EngineInterface): Promise<Session[]> =>
-  JSON.parse(await api($, 'list_sessions', { limit: 500 }))
+// An oversized reply arrives as a notice naming the file the runtime saved it to.
+const NOTICES = [
+  /^<persisted-output>\s+Output too large \([^)\n]*\)\. Full output saved to:[ \t]*([^\r\n]+)/,
+  /^(?:Error: )?result \([^)\n]*\) exceeds maximum allowed tokens\. Output has been saved to ([^\r\n]+?)\.(?:\r?\n|$)/,
+]
+const MAX_SAVED = 4 * 1024 * 1024 // the most one $.fs.read returns
 
-const get = async ($: EngineInterface, id: string): Promise<Session> =>
-  JSON.parse(await api($, 'get_session', { session_id: id }))
+/** `<config>/projects/<project>/<this session>/tool-results/<file>`, and nothing else. */
+function isSavedOutput(path: string, sessionId: string) {
+  const parts = path.split(/[\\/]/)
+  const [projects, , id, folder, file] = parts.slice(-5)
+  return (
+    /^(\/|[A-Za-z]:[\\/])/.test(path) &&
+    !parts.includes('..') &&
+    projects === 'projects' &&
+    id === sessionId &&
+    folder === 'tool-results' &&
+    /\.(txt|json)$/.test(file ?? '')
+  )
+}
+
+async function readSaved($: EngineInterface, name: string, path: string) {
+  const fail = (why: string) => new Error(`${name}: output too large, and the saved copy ${why}`)
+  const sessionId = await $.session.id()
+  if (!isSavedOutput(path, sessionId)) throw fail('is not in this session\'s tool-results folder')
+  const stat = await $.fs.stat(path, { resolve: true }).catch(() => null)
+  if (!stat) throw fail('cannot be found')
+  if (stat.kind !== 'file' || stat.isLink || !isSavedOutput(stat.realPath ?? '', sessionId))
+    throw fail('is not a regular file there')
+  if (stat.size > MAX_SAVED) throw fail('is over 4 MiB')
+  return $.fs.read(path).catch(() => {
+    throw fail('cannot be read')
+  })
+}
+
+/** Parses a whole reply, which the runtime may have saved as a list of text blocks. */
+function parse(text: string): unknown {
+  const value = JSON.parse(text)
+  const isBlocks =
+    Array.isArray(value) &&
+    value.length > 0 &&
+    value.every(b => b?.type === 'text' && typeof b.text === 'string')
+  return isBlocks ? JSON.parse(value.map((b: any) => b.text).join('')) : value
+}
+
+// Anything but complete JSON throws: a preview or a partial reply is never used.
+async function json($: EngineInterface, name: string, args: Record<string, unknown>): Promise<unknown> {
+  const { text, raw } = await api($, name, args)
+  const body = text.trim()
+  const path = NOTICES.map(n => n.exec(body)?.[1]).find(Boolean)
+  if (!path) {
+    if (!body.startsWith('[') && !body.startsWith('{'))
+      throw new Error(`${name} did not return JSON: ${body.slice(0, 120).replace(/\s+/g, ' ')}`)
+  } else {
+    // The structured result may still hold the whole reply.
+    try {
+      return parse(raw)
+    } catch {}
+  }
+  const full = path ? await readSaved($, name, path.trim()) : body
+  try {
+    return parse(full)
+  } catch {
+    throw new Error(`${name} returned incomplete or invalid JSON`)
+  }
+}
+
+const isSession = (s: any): s is Session => typeof s?.sessionId === 'string'
+
+async function getSession($: EngineInterface, id: string): Promise<Session> {
+  const s = await json($, 'get_session', { session_id: id })
+  if (!isSession(s)) throw new Error('get_session returned no session')
+  return s
+}
+
+async function listSessions($: EngineInterface): Promise<Session[]> {
+  const rows = await json($, 'list_sessions', { limit: LIMIT })
+  if (!Array.isArray(rows) || !rows.every(isSession))
+    throw new Error('list_sessions returned no session list')
+  // A full page may be cut off, which would hide sessions.
+  if (rows.length >= LIMIT) throw new Error(`more than ${LIMIT - 1} sessions; the list may be incomplete`)
+  return rows
+}
 
 const hasWorktree = (s: Session) =>
   Boolean(s.branch || s.worktreePath || s.worktreeName) ||
@@ -76,8 +156,8 @@ function blocker(s: Session, rows: Session[]): string | null {
 }
 
 async function find($: EngineInterface, days: number) {
-  const rows = await list($)
-  const self = (await get($, 'self')).sessionId
+  const rows = await listSessions($)
+  const self = (await getSession($, 'self')).sessionId
   const cutoff = (await $.clock.now()) - days * DAY
   const now = cutoff + days * DAY
   // An unreadable date compares false, so such a session never matches.
@@ -90,7 +170,7 @@ async function find($: EngineInterface, days: number) {
     let why = blocker(row, rows)
     if (!why) {
       // The list omits worktree details, so each candidate is read in full.
-      const full = await get($, row.sessionId).catch(() => null)
+      const full = await getSession($, row.sessionId).catch(() => null)
       const isVerified =
         full !== null &&
         full.sessionId === row.sessionId &&
@@ -122,14 +202,19 @@ async function scan($: EngineInterface, change: Partial<View> = {}) {
     const found = await find($, days)
     await update($, view, (v): View => ({ ...v, ...found, phase: 'preview' }))
   } catch (error) {
-    await update($, view, (v): View => ({
-      ...v,
-      eligible: [],
-      skipped: {},
-      phase: 'preview',
-      note: `Could not read sessions (Claude Desktop only): ${String(error).slice(0, 200)}`,
-    }))
+    await fail($, error)
   }
+}
+
+// Nothing stale stays on offer after a failed read.
+async function fail($: EngineInterface, error: unknown, done = '') {
+  await update($, view, (v): View => ({
+    ...v,
+    eligible: [],
+    skipped: {},
+    phase: 'preview',
+    note: `${done}Could not read sessions (Claude Desktop only): ${String(error).slice(0, 240)}`,
+  }))
 }
 
 async function confirm($: EngineInterface) {
@@ -139,7 +224,12 @@ async function confirm($: EngineInterface) {
   await update($, view, (v): View => ({ ...v, phase: 'busy' }))
 
   // Check again: only what was previewed and still qualifies is acted on.
-  const still = (await find($, shown.days)).eligible
+  const found = await find($, shown.days).catch(async error => {
+    await fail($, error, 'Nothing was changed. ')
+    return null
+  })
+  if (!found) return
+  const still = found.eligible
   const ids = previewed.filter(id => still.some(i => i.id === id))
   const dropped = previewed.length - ids.length
   const changed = dropped ? ` ${dropped} no longer qualified.` : ''
@@ -172,7 +262,12 @@ async function confirm($: EngineInterface) {
       reason: `Inactive for more than ${shown.days} days`,
     }).catch(error => (failure = String(error).slice(0, 200)))
   }
-  const left = new Set((await list($)).filter(s => !s.isArchived).map(s => s.sessionId))
+  const rows = await listSessions($).catch(async error => {
+    await fail($, error, `Asked to archive ${ids.length}, but the result could not be checked. `)
+    return null
+  })
+  if (!rows) return
+  const left = new Set(rows.filter(s => !s.isArchived).map(s => s.sessionId))
   const done = ids.filter(id => !left.has(id)).length
   await scan($, {
     note:
