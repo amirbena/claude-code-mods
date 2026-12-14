@@ -10,6 +10,12 @@ export type View = {
   isKept?: boolean
 }
 
+/** The configured model for each level. */
+export type Models = Record<Level, string>
+
+/** What is being routed, as the escalation dialog describes it. */
+export type Task = { level: Level; text: string }
+
 declare module 'claude-code' {
   interface PluginState {
     'model-router': {
