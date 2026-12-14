@@ -8,6 +8,10 @@ This file is the single source of truth for working in this repository. Process 
 - `plugins/<name>/` is one self-contained mod: `.claude-plugin/plugin.json`, `hooks/hooks.json`, `hooks/register.tsx`, `types/index.d.ts`, `tests/`, `README.md`.
 - Mods are independent. No shared code, no imports across mod folders, no assumption that another mod is installed.
 
+## Mod architecture policy
+
+Read [policies/mod-architecture.md](policies/mod-architecture.md) and follow it before creating, modifying or refactoring a mod. It is mandatory and authoritative for mod architecture and code organization; every other rule in this file still applies.
+
 ## Mods API
 
 - Use only the official Claude Code Mods API (`claude-code` types). Check the types of the installed build instead of relying on memory.

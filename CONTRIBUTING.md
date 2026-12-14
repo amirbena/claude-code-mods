@@ -29,6 +29,8 @@ plugins/<name>/                   one mod
   README.md
 ```
 
+How the code inside a mod is organized is set by the mandatory [mod architecture policy](policies/mod-architecture.md).
+
 ## Local development
 
 Load a mod from its folder:
