@@ -4,6 +4,8 @@ export type Level = 'simple' | 'normal' | 'hard' | 'exceptional'
 
 export type View = {
   running?: string
+  // What ran before the latest main-chat request, for the transition shown.
+  previous?: string
   task?: Level
   isKept?: boolean
 }

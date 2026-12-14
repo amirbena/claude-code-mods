@@ -27,7 +27,15 @@ Cancelling or dismissing either dialog leaves the router off. On Opus without Fa
 
 ## Status
 
-Once the router is on, the footer (Desktop) shows only the model last used beside the toggle, and the status line (terminal) shows `on · <model>`. Off, the footer is just the toggle and the status line says `off`.
+Once the router is on, the footer (Desktop) shows the model transition beside the toggle, and the status line (terminal) shows `on · <transition>`:
+
+| Shown | Meaning |
+| --- | --- |
+| `Sonnet → Haiku ↓` | the latest request used a cheaper model than the one before |
+| `Sonnet → Opus ↑` | it used a stronger model |
+| `Sonnet` | unchanged |
+
+The comparison is between models that actually ran in the main chat, one message of yours at a time; the first is compared with the session's selected model. A declined or blocked switch is not shown. Off, the footer is just the toggle and the status line says `off`.
 
 `/route status` (or `/route`) has the details: the approved ceiling and the one you started with, the model last used, the task's classification, whether cache protection blocked a downgrade, and the configured models.
 
