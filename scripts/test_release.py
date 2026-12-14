@@ -152,6 +152,19 @@ class Releases(Repo):
         self.assertIn("refs/tags/one--v1.0.0", self.remote_tags())
         self.assertIn("[skip ci]", release.git("log", "-1", "--format=%s"))
 
+    def test_zip_example_in_the_readme_follows_only_its_plugin(self):
+        self.release()
+        other = "one-two--v9.9.9.zip two--v1.0.0.zip one--v1.0.0 one v1.0.0\n"
+        self.write("README.md", Path("README.md").read_text() + "one--v1.0.0.zip\n" + other)
+        self.commit("example")
+        release.git("push", "--quiet", "origin", "HEAD:main")
+        before = Path("README.md").read_text()
+        self.merge("fix/a", "plugins/one/hooks/register.tsx", "a")
+        self.release()
+        expected = before.replace("plugins/one) v1.0.0", "plugins/one) v1.0.1")
+        expected = expected.replace("\none--v1.0.0.zip", "\none--v1.0.1.zip")
+        self.assertEqual(Path("README.md").read_text(), expected)
+
     def test_rerun_changes_nothing(self):
         self.release()
         head, releases, uploads = self.head(), dict(self.releases), list(self.uploads)

@@ -64,7 +64,7 @@ In the README table a version is written `v1.2.0`; in `plugin.json` it is `1.2.0
 
 This section is for maintainers. After a pull request is squash-merged, [release.yml](.github/workflows/release.yml) looks at what each mod has changed since its last `<name>--v<version>` tag, reads the source branch of the pull requests involved, and then:
 
-1. sets the new version in `plugin.json` and the README table,
+1. sets the new version in `plugin.json`, the README table and any `<name>--v<version>.zip` file name in the README,
 2. pushes one `chore(release): …` commit with an annotated tag per released mod, plus a `v<version>` tag for a marketplace release,
 3. publishes a GitHub Release for each tag,
 4. builds the ZIP files from the tagged commits and uploads them.
