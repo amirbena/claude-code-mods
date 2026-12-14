@@ -22,4 +22,5 @@ Protected: worktrees of the current, pinned, running, remote or recently active 
 - If the current session runs from a repository's root, all of that repository's worktrees are shown as protected.
 - Repositories are found from the sessions the app lists; a repository with no listed session is not scanned.
 - Claude Desktop only. Scanning stops with an error at 500 sessions or more.
+- A session list too large to return directly is taken from the complete structured result, or read from the copy Claude Code saves in the current session's `tool-results` folder. If neither is available and complete (the copy is elsewhere, over 4 MiB, unreadable or cut off), the scan fails and nothing is offered. Checked with a read-only scan in Claude Desktop.
 - Uses the local base branch and remote-tracking refs; fetch first if a recent merge is not recognized.

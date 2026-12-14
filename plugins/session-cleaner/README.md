@@ -20,5 +20,6 @@ Run `/clean-sessions`, or press **Clean sessions** under the prompt. Choose sess
 ## Limitations
 
 - Claude Desktop only.
-- Looks at no more than 500 sessions per scan.
+- Scanning stops with an error at 500 sessions or more, because the list may be incomplete.
+- A session list too large to return directly is taken from the complete structured result, or read from the copy Claude Code saves in the current session's `tool-results` folder. If neither is available and complete (the copy is elsewhere, over 4 MiB, unreadable or cut off), the scan fails and nothing is offered. Checked with a read-only scan in Claude Desktop.
 - The delete guard covers only calls that include a session you just confirmed; other delete requests are handled by the app's own approval.
