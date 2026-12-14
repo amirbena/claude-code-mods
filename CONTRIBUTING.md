@@ -52,8 +52,8 @@ Your branch name decides the next version, so choose it by what the change is:
 
 | Branch | Use it for | Version |
 | --- | --- | --- |
-| `feature/` | something new | minor |
-| `fix/` | a bug fix | patch |
+| `feature/` | a new or meaningfully extended capability | minor |
+| `fix/` | a bug fix, or a refinement of existing UI or behaviour | patch |
 | `breaking/` | a change that breaks what people rely on | major |
 | `refactor/`, `chore/` | restructuring, maintenance | patch if a mod's shipped files change |
 | `docs/`, `test/` | documentation or tests only | none |
