@@ -49,13 +49,24 @@ const short = (model: string): string => FAMILIES[rank(model)] ?? model
 
 const name = (model: string): string => short(model).replace(/^./, first => first.toUpperCase())
 
+// The model last used, with the change from the one before: "Sonnet → Opus ↑".
+function transition(previous: string | undefined, running: string): string {
+  if (previous === undefined || short(previous) === short(running)) return name(running)
+  const from = rank(previous)
+  const to = rank(running)
+  // A model of no known family has no direction.
+  const arrow = from < 0 || to < 0 ? '' : to > from ? ' ↑' : ' ↓'
+
+  return `${name(previous)} → ${name(running)}${arrow}`
+}
+
 // On the desktop the footer control replaces the status line.
 async function show($: EngineInterface): Promise<void> {
   const off = !(await read($, routerEnabled))
-  const { running } = await read($, view)
+  const { running, previous } = await read($, view)
   const surfaces = await $.session.surfaces()
   const hasControl = surfaces.includes('desktop') && !surfaces.includes('terminal')
-  const on = running === undefined ? 'on' : `on · ${short(running)}`
+  const on = running === undefined ? 'on' : `on · ${transition(previous, running)}`
   $.ui.status(hasControl ? undefined : off ? 'off' : on)
 }
 
@@ -339,11 +350,11 @@ export const register: Register = (on, options) => {
 
     const { Box, Button, Svg, Text } = $.ui.resolve(e)
     const off = !(await read($, routerEnabled))
-    const { running } = await read($, view)
+    const { running, previous } = await read($, view)
 
     return (
       <Box flexDirection="row" gap={1}>
-        {!off && running !== undefined && <Text dimColor>{name(running)}</Text>}
+        {!off && running !== undefined && <Text dimColor>{transition(previous, running)}</Text>}
         <Text>Router</Text>
         <Button key="toggle" plain label={off ? 'Router off' : 'Router on'} onPress={() => (off ? enable($, models.exceptional) : disable($))}>
           <Svg source={switchSvg(!off)} width={28} height={16} alt={off ? 'Router off' : 'Router on'} />
@@ -443,7 +454,8 @@ export const register: Register = (on, options) => {
       }
       turn = { id: e.turnId, model }
       const task = level ?? 'normal'
-      await update($, view, was => ({ ...was, running: model ?? e.model, task, isKept }))
+      // Before the first request, what ran is the session's selected model.
+      await update($, view, was => ({ previous: was.running ?? e.model, running: model ?? e.model, task, isKept }))
       await show($)
     }
 

@@ -173,13 +173,28 @@ test('a named subagent model is kept', async ($, on) => {
   expect(asked.length).toBe(0)
 })
 
-test('the status line shows only the model last used', async ($, on) => {
-  const { lines } = engine(on, ['hard', 'simple'], 150000)
+test('the status line shows each model transition', async ($, on) => {
+  const { lines } = engine(on, ['simple', 'hard', 'normal', 'normal'])
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await route($, 'on')
+  for (const text of ['git status', 'design the new event pipeline', 'add a retry', 'add a test']) await run($, text)
+  expect(lines).toEqual(['off', 'on', 'on · Sonnet → Haiku ↓', 'on · Haiku → Opus ↑', 'on · Opus → Sonnet ↓', 'on · Sonnet'])
+})
+
+test('a declined or blocked transition is not shown', async ($, on) => {
+  // Stay on Sonnet at both dialogs, then a downgrade the cache protection blocks.
+  const { lines } = engine(on, ['hard', 'simple'], 150000, false, undefined, ['Enable', 'Stay on Sonnet', 'Stay on Sonnet'])
   await route($, 'on')
   await run($, 'design the new event pipeline')
   await run($, 'git status')
-  expect(lines).toEqual(['off', 'on', 'on · opus', 'on · sonnet'])
+  expect(lines).toEqual(['on', 'on · Sonnet', 'on · Sonnet'])
+})
+
+test('the transition shown is to the model that answered', async ($, on) => {
+  const { lines } = engine(on, ['simple'], 1000, false, OPUS)
+  await route($, 'on')
+  await run($, 'git status')
+  expect(lines).toEqual(['on', 'on · Sonnet → Haiku ↓', 'on · Sonnet → Opus ↑'])
 })
 
 test('/route status keeps the details, on and off are only confirmed', async ($, on) => {
@@ -210,7 +225,7 @@ test('desktop puts a control under the prompt and opens no panel', async ($, on)
   expect(opened).toEqual([])
   expect(lines.every(line => line === undefined)).toBe(true)
   const ui = await $.ui.mount({ ...FOOTER, surface: 'desktop' })
-  expect(await ui.find({ type: 'Text', text: /Haiku/ })).toMatchObject({ text: 'Haiku' })
+  expect(await ui.find({ type: 'Text', text: /Haiku/ })).toMatchObject({ text: 'Sonnet → Haiku ↓' })
   expect(await ui.find({ type: 'Text', text: /Approved|Simple/ })).toBeUndefined()
   await ui.unmount()
 })
@@ -239,10 +254,10 @@ test('turning off clears the last routing, and back on shows none of it', async 
   await route($, 'on')
   const ui = await $.ui.mount({ ...FOOTER, surface: 'desktop' })
   await run($, 'design the new event pipeline')
-  expect(await ui.find({ type: 'Text', text: /^Opus$/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /Opus/ })).toBeDefined()
   await ui.press({ key: 'toggle' })
   await ui.press({ key: 'toggle' })
-  expect(await ui.find({ type: 'Text', text: /^Opus$/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /Opus/ })).toBeUndefined()
   await ui.unmount()
   expect(lines.every(line => line === undefined)).toBe(true)
 })
