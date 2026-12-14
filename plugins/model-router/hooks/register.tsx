@@ -52,17 +52,11 @@ const name = (model: string): string => short(model).replace(/^./, first => firs
 // On the desktop the footer control replaces the status line.
 async function show($: EngineInterface): Promise<void> {
   const off = !(await read($, routerEnabled))
-  const { running, task, isKept } = await read($, view)
+  const { running } = await read($, view)
   const surfaces = await $.session.surfaces()
   const hasControl = surfaces.includes('desktop') && !surfaces.includes('terminal')
-  const parts = [
-    off ? 'off' : 'on',
-    off ? undefined : `up to ${await approved($)}`,
-    off || running === undefined ? undefined : short(running),
-    off ? undefined : task,
-    !off && isKept === true ? 'downgrade blocked (cache)' : undefined,
-  ]
-  $.ui.status(hasControl ? undefined : parts.filter(part => part !== undefined).join(' · '))
+  const on = running === undefined ? 'on' : `on · ${short(running)}`
+  $.ui.status(hasControl ? undefined : off ? 'off' : on)
 }
 
 async function setEnabled($: EngineInterface, isEnabled: boolean): Promise<void> {
@@ -345,17 +339,11 @@ export const register: Register = (on, options) => {
 
     const { Box, Button, Svg, Text } = $.ui.resolve(e)
     const off = !(await read($, routerEnabled))
-    const { running, task, isKept } = await read($, view)
-    const last = [
-      `Approved: ${name(await approved($))}`,
-      running === undefined ? undefined : `Last used: ${name(running)}`,
-      task === undefined ? undefined : task.replace(/^./, first => first.toUpperCase()),
-      isKept === true ? 'downgrade blocked (cache)' : undefined,
-    ].filter(part => part !== undefined)
+    const { running } = await read($, view)
 
     return (
       <Box flexDirection="row" gap={1}>
-        {!off && <Text dimColor>{last.join(' · ')}</Text>}
+        {!off && running !== undefined && <Text dimColor>{name(running)}</Text>}
         <Text>Router</Text>
         <Button key="toggle" plain label={off ? 'Router off' : 'Router on'} onPress={() => (off ? enable($, models.exceptional) : disable($))}>
           <Svg source={switchSvg(!off)} width={28} height={16} alt={off ? 'Router off' : 'Router on'} />
@@ -370,13 +358,25 @@ export const register: Register = (on, options) => {
     if (arg === 'on') await enable($, models.exceptional)
     if (arg === 'off') await disable($)
     const off = !(await read($, routerEnabled))
+    // Switching is only confirmed; the details are for asking about.
+    if (arg === 'on' || arg === 'off') return { text: `Model router is ${off ? 'off' : 'on'}.` }
 
     const fable = !off && (await read($, available)).includes('fable') ? `, exceptional: ${models.exceptional}` : ''
-    const status = off ? '' : `on, approved up to ${await approved($)} (started at ${await read($, baseline)})`
+    const { running, task, isKept } = await read($, view)
+    const details = off
+      ? ['Model router is off.']
+      : [
+          `Model router is on, approved up to ${await approved($)} (started at ${await read($, baseline)}).`,
+          running === undefined ? undefined : `Last used: ${short(running)}.`,
+          task === undefined ? undefined : `Task: ${task}.`,
+          isKept === true ? 'Downgrade blocked (cache).' : undefined,
+        ]
+    details.push(
+      `simple: ${models.simple}, normal: ${models.normal}, hard: ${models.hard}${fable}.`,
+      `Main chat downgrades below ${maxTokens} context tokens.`,
+    )
 
-    return {
-      text: `Model router is ${off ? 'off' : status}. simple: ${models.simple}, normal: ${models.normal}, hard: ${models.hard}${fable}. Main chat downgrades below ${maxTokens} context tokens.`,
-    }
+    return { text: details.filter(part => part !== undefined).join(' ') }
   })
 
   on('turn.start', ($, e, next) => {

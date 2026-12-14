@@ -23,7 +23,13 @@ The router is **off** at the start of every session, including after `/clear` an
 
 Cancelling or dismissing either dialog leaves the router off. On Opus without Fable there is nothing to choose, so only the first dialog appears.
 
-`/route off` turns it off; `/route` shows the status.
+`/route on` and `/route off` answer with a one-line confirmation.
+
+## Status
+
+Once the router is on, the footer (Desktop) shows only the model last used beside the toggle, and the status line (terminal) shows `on · <model>`. Off, the footer is just the toggle and the status line says `off`.
+
+`/route status` (or `/route`) has the details: the approved ceiling and the one you started with, the model last used, the task's classification, whether cache protection blocked a downgrade, and the configured models.
 
 ## Routing
 
@@ -60,10 +66,10 @@ Fable is offered only if the session is already on it, or if the organization al
 
 - One Haiku classifier call per prompt and per routed subagent. Unsure means the higher of simple/normal, and normal rather than hard. Classification can vary for borderline tasks.
 - A failed classification never picks Haiku over your chosen model.
-- Cache protection: the chat is not downgraded below what it would otherwise run on once it exceeds `downgradeMaxTokens` (default 60,000). The status shows "downgrade blocked (cache)".
+- Cache protection: the chat is not downgraded below what it would otherwise run on once it exceeds `downgradeMaxTokens` (default 60,000). `/route status` shows "Downgrade blocked (cache)".
 - Cache protection does not keep a chat **above** the ceiling: if the session model is Opus and the ceiling is Sonnet, the router switches to Sonnet even in a long chat, at the cost of one cache rebuild.
 - A model you name on a subagent is kept, even if it is above the ceiling. Forks and custom agent types are not routed.
-- The native model selector is not changed. The footer and status line show the ceiling and the model last used.
+- The native model selector is not changed.
 
 ## Options
 

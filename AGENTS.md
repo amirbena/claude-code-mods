@@ -77,15 +77,26 @@ The branch type decides the version bump:
 
 | Branch prefix | For | Version bump |
 | --- | --- | --- |
-| `feature/` | new functionality | minor |
-| `fix/` | bug fixes | patch |
+| `feature/` | a new user-facing capability, or a meaningful extension of existing functionality | minor |
+| `fix/` | bug fixes, and improving, simplifying or refining existing UI, interactions or behaviour without a new capability | patch |
 | `breaking/` | any change that breaks existing behaviour, options or state | major |
-| `refactor/` | restructuring code | patch, if distributable files change |
+| `refactor/` | restructuring code without new functionality | patch, if distributable files change |
 | `docs/` | documentation only | none |
 | `test/` | tests only | none |
 | `chore/` | maintenance | patch, only if distributable files change |
 
-- Breaking changes must use `breaking/`.
+- Classify a change by its functional impact, not the size of its implementation. This table is the canonical definition of the branch types.
+
+| Change | Branch type |
+| --- | --- |
+| Adding support for a new model | `feature/` |
+| Introducing a new plugin capability | `feature/` |
+| Simplifying an existing footer or status display | `fix/` |
+| Improving an existing confirmation dialog | `fix/` |
+| Correcting existing routing behaviour | `fix/` |
+| Restructuring internal code and adding JSDoc | `refactor/` |
+
+- Breaking changes, meaning anything backward-incompatible, must use `breaking/`.
 - Each plugin starts at `1.0.0` and has its own version. Only affected plugins are bumped.
 - A plugin is affected when its distributable files change: anything under `plugins/<name>/` except `README.md`, `CHANGELOG.md`, `tsconfig.json`, `docs/` and `tests/`. Documentation, tests and repository infrastructure alone release nothing.
 - Versions are managed exclusively by the release workflow on `main`. Never change a plugin version on a development branch, in `plugin.json` or in the README. A new plugin is created at `1.0.0`.

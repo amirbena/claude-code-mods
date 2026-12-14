@@ -173,18 +173,25 @@ test('a named subagent model is kept', async ($, on) => {
   expect(asked.length).toBe(0)
 })
 
-test('the status line shows the model, the level and a blocked downgrade', async ($, on) => {
+test('the status line shows only the model last used', async ($, on) => {
   const { lines } = engine(on, ['hard', 'simple'], 150000)
   await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
   await route($, 'on')
   await run($, 'design the new event pipeline')
   await run($, 'git status')
-  expect(lines).toEqual([
-    'off',
-    'on · up to sonnet',
-    'on · up to opus · opus · hard',
-    'on · up to opus · sonnet · simple · downgrade blocked (cache)',
-  ])
+  expect(lines).toEqual(['off', 'on', 'on · opus', 'on · sonnet'])
+})
+
+test('/route status keeps the details, on and off are only confirmed', async ($, on) => {
+  engine(on, ['hard', 'simple'], 150000)
+  expect(await route($, 'on')).toMatchObject({ text: 'Model router is on.' })
+  await run($, 'design the new event pipeline')
+  await run($, 'git status')
+  const text = 'Model router is on, approved up to opus (started at sonnet). Last used: sonnet. Task: simple. Downgrade blocked (cache). simple: haiku, normal: sonnet, hard: opus. Main chat downgrades below 60000 context tokens.'
+  expect(await route($, 'status')).toMatchObject({ text })
+  expect(await route($, '')).toMatchObject({ text })
+  expect(await route($, 'off')).toMatchObject({ text: 'Model router is off.' })
+  expect(await route($, 'status')).toMatchObject({ text: expect.stringContaining('Model router is off. simple: haiku') })
 })
 
 test('the status line says when the router is off', async ($, on) => {
@@ -203,7 +210,8 @@ test('desktop puts a control under the prompt and opens no panel', async ($, on)
   expect(opened).toEqual([])
   expect(lines.every(line => line === undefined)).toBe(true)
   const ui = await $.ui.mount({ ...FOOTER, surface: 'desktop' })
-  expect(await ui.find({ type: 'Text', text: /Haiku/ })).toMatchObject({ text: 'Approved: Sonnet · Last used: Haiku · Simple' })
+  expect(await ui.find({ type: 'Text', text: /Haiku/ })).toMatchObject({ text: 'Haiku' })
+  expect(await ui.find({ type: 'Text', text: /Approved|Simple/ })).toBeUndefined()
   await ui.unmount()
 })
 
@@ -215,7 +223,7 @@ test('the toggle turns routing off and leaves the picked model alone', async ($,
   await run($, 'git status', 'claude-fable-5-2')
   expect(sent).toEqual(['claude-fable-5-2'])
   expect(asked.length).toBe(0)
-  expect(await ui.find({ type: 'Text', text: /Last used/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /Haiku|Sonnet|Opus|Fable/ })).toBeUndefined()
   await ui.unmount()
 })
 
@@ -231,10 +239,10 @@ test('turning off clears the last routing, and back on shows none of it', async 
   await route($, 'on')
   const ui = await $.ui.mount({ ...FOOTER, surface: 'desktop' })
   await run($, 'design the new event pipeline')
-  expect(await ui.find({ type: 'Text', text: /Approved: Opus · Last used: Opus · Hard/ })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /^Opus$/ })).toBeDefined()
   await ui.press({ key: 'toggle' })
   await ui.press({ key: 'toggle' })
-  expect(await ui.find({ type: 'Text', text: /Last used/ })).toBeUndefined()
+  expect(await ui.find({ type: 'Text', text: /^Opus$/ })).toBeUndefined()
   await ui.unmount()
   expect(lines.every(line => line === undefined)).toBe(true)
 })
@@ -298,21 +306,24 @@ for (const [current, isListed, labels] of OFFERS) {
 for (const [how, world] of [['not listed', { current: OPUS }], ['listed but refused', { current: OPUS, isListed: true, isAnswering: false }], ['not allowed', { current: OPUS, isListed: true, allow: ['haiku', 'sonnet', 'opus'] }]] as const) {
   test(`on Opus with Fable ${how}, Opus is the baseline with no second dialog`, async ($, on) => {
     const { dialogs } = engine(on, [], 1000, false, undefined, [], world)
-    expect(await route($, 'on')).toMatchObject({ text: expect.stringContaining('approved up to opus') })
+    await route($, 'on')
+  expect(await route($, 'status')).toMatchObject({ text: expect.stringContaining('approved up to opus') })
     expect(dialogs.length).toBe(1)
   })
 }
 
 test('on Fable the router enables directly, without probing it', async ($, on) => {
   const { dialogs, probes } = engine(on, [], 1000, false, undefined, [], { current: FABLE })
-  expect(await route($, 'on')).toMatchObject({ text: expect.stringContaining('approved up to fable') })
+  await route($, 'on')
+  expect(await route($, 'status')).toMatchObject({ text: expect.stringContaining('approved up to fable') })
   expect(dialogs.length).toBe(1)
   expect(probes.length).toBe(0)
 })
 
 test('an unidentified model is picked explicitly, never guessed', async ($, on) => {
   const { offered, dialogs } = engine(on, [], 1000, false, undefined, ['Enable', 'Opus'], { current: 'some-model' })
-  expect(await route($, 'on')).toMatchObject({ text: expect.stringContaining('approved up to opus') })
+  await route($, 'on')
+  expect(await route($, 'status')).toMatchObject({ text: expect.stringContaining('approved up to opus') })
   expect(dialogs[1]).toContain('could not be identified')
   expect(offered[1]).toEqual(['Haiku', 'Sonnet', 'Opus', 'Cancel'])
 })
