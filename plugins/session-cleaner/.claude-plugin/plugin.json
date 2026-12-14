@@ -1,6 +1,6 @@
 {
   "name": "session-cleaner",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "/clean-sessions: preview, then archive or delete inactive Desktop sessions that have no worktree",
   "types": "./types/index.d.ts",
   "author": {

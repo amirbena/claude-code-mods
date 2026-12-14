@@ -1,6 +1,6 @@
 {
   "name": "worktree-cleaner",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "/clean-worktrees: preview, then remove unused Claude Code git worktrees that are clean, merged and not tied to a live session",
   "types": "./types/index.d.ts",
   "author": {
